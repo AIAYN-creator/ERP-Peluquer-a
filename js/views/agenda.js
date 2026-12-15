@@ -1,4 +1,4 @@
-import { getState, saveState, nextId, can } from "../store.js";
+import { getState, saveState, nextId, getCurrentUser, isOwnerSession, can } from "../store.js";
 import { getContrastText } from "../theme.js";
 import {
   todayISO,
@@ -60,7 +60,11 @@ function renderApptCard(appt, barber, state) {
               ${appt.status !== "done" ? `<button type="button" class="btn btn-primary btn-sm" data-appt-pay="${appt.id}">Hecha</button>` : ""}
               ${appt.status !== "noshow" && appt.status !== "done" ? `<button type="button" class="btn btn-outline btn-sm" data-appt-status="${appt.id}:noshow">No-show</button>` : ""}
               <button type="button" class="btn btn-outline btn-sm" data-appt-edit="${appt.id}">Editar</button>
-              <button type="button" class="btn btn-outline btn-sm" data-appt-ics="${appt.id}" title="Descargar .ics para Google Calendar">📅 .ics</button>
+              ${
+                isOwnerSession() || appt.barberId === getCurrentUser()?.id
+                  ? `<button type="button" class="btn btn-outline btn-sm" data-appt-ics="${appt.id}" title="Descargar .ics para Google Calendar">📅 .ics</button>`
+                  : ""
+              }
             </div>`
           : ""
       }
@@ -109,9 +113,18 @@ export function renderAgendaView(container, ctx) {
         <button type="button" class="btn btn-outline btn-sm" id="agenda-today">Hoy (${formatDateES(todayISO())})</button>
       </div>
       <div class="toolbar-group">
-        <button type="button" class="btn btn-outline" id="btn-export-day-ics">
-          📅 Sincronizar Google Calendar (.ics)
-        </button>
+        ${
+          isOwnerSession()
+            ? `<button type="button" class="btn btn-outline" id="btn-export-day-ics">
+                📅 Exportar toda la empresa (.ics)
+              </button>
+              <button type="button" class="btn btn-outline btn-sm" id="btn-export-my-ics">
+                📅 Solo mis citas (.ics)
+              </button>`
+            : `<button type="button" class="btn btn-outline" id="btn-export-my-ics">
+                📅 Exportar mi agenda (.ics)
+              </button>`
+        }
         ${
           can("manage_appointments")
             ? `<button type="button" class="btn btn-primary" id="btn-new-appt">+ Nueva cita</button>`
@@ -295,7 +308,7 @@ function bindAgendaEvents(ctx) {
       document.getElementById("modal-appt")?.classList.remove("is-open");
       return;
     }
-    if (e.target.closest("#btn-export-day-ics")) {
+    if (e.target.closest("#btn-export-day-ics") && isOwnerSession()) {
       const state = getState();
       const dayAppts = state.appointments.filter((a) => a.date === selectedDate);
       if (!dayAppts.length) {
@@ -309,8 +322,30 @@ function bindAgendaEvents(ctx) {
         clients: state.clients,
         salon: state.salon,
       });
-      downloadIcsFile(`agenda-${selectedDate}.ics`, ics);
-      ctx.toast(`Exportadas ${dayAppts.length} citas a Google Calendar (.ics)`);
+      downloadIcsFile(`empresa-${selectedDate}.ics`, ics);
+      ctx.toast(`Exportadas ${dayAppts.length} citas de toda la empresa (.ics)`);
+      return;
+    }
+
+    if (e.target.closest("#btn-export-my-ics")) {
+      const state = getState();
+      const me = getCurrentUser();
+      const myAppts = state.appointments.filter(
+        (a) => a.date === selectedDate && a.barberId === me?.id
+      );
+      if (!myAppts.length) {
+        ctx.toast("No tienes citas ese día para exportar.");
+        return;
+      }
+      const ics = buildIcsContent({
+        appointments: myAppts,
+        barbers: state.barbers,
+        services: state.services,
+        clients: state.clients,
+        salon: state.salon,
+      });
+      downloadIcsFile(`agenda-${me?.name?.toLowerCase() || "mia"}-${selectedDate}.ics`, ics);
+      ctx.toast(`Exportadas ${myAppts.length} citas de ${me?.name || "tu agenda"} (.ics)`);
       return;
     }
 
