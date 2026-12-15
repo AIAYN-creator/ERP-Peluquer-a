@@ -47,6 +47,12 @@ function computeRoiMetrics(state) {
   const gainExtraCents = extraVouchersCents + extraRetentionCents;
   const monthlyNetBenefitCents = loseTodayCents - withUmpolungCents + gainExtraCents;
 
+  const savedNoShowsCents = Math.max(0, currentNoShowLoss - expectedNoShowLoss);
+  const directSavingsCents = loseTodayCents - withUmpolungCents;
+  const approxNoShowCountBefore = Math.round(cur.appointmentsPerMonth * (cur.noShowRatePct / 100));
+  const approxNoShowCountAfter = Math.round(cur.appointmentsPerMonth * (saas.expectedNoShowRatePct / 100));
+  const recoveredAppts = Math.max(0, approxNoShowCountBefore - approxNoShowCountAfter);
+
   return {
     avgTicketCents,
     booksyFixed,
@@ -55,6 +61,10 @@ function computeRoiMetrics(state) {
     currentNoShowLoss,
     loseTodayCents,
     withUmpolungCents,
+    savedNoShowsCents,
+    directSavingsCents,
+    approxNoShowCountBefore,
+    recoveredAppts,
     extraVouchersCents,
     extraRetentionCents,
     gainExtraCents,
@@ -101,26 +111,31 @@ export function renderDashboardView(container, ctx) {
   container.innerHTML = `
     <div class="grid-3" style="margin-bottom:18px;">
       <section class="card" style="border-top:4px solid var(--danger);">
-        <div class="text-muted" style="font-size:0.85rem;">Pierdes hoy al mes (Booksy + SMS + no-shows)</div>
+        <div class="text-muted" style="font-size:0.85rem;">Lo que pagas y pierdes hoy al mes</div>
         <div style="font-size:1.85rem;font-weight:800;color:var(--danger);margin:6px 0;">${formatEUR(m.loseTodayCents)}</div>
-        <div class="text-muted" style="font-size:0.82rem;">
-          Plataforma: ${formatEUR(m.booksyFixed)} · SMS: ${formatEUR(m.smsCost)} · Comisiones: ${formatEUR(m.booksyCommission)} · Huecos: ${formatEUR(m.currentNoShowLoss)}
+        <div class="text-muted" style="font-size:0.84rem;display:flex;flex-direction:column;gap:3px;">
+          <span>• Cuota Booksy + SMS: <strong>${formatEUR(m.booksyFixed + m.smsCost)}</strong></span>
+          <span>• Comisiones nuevos: <strong>${formatEUR(m.booksyCommission)}</strong></span>
+          <span>• Plantones (${cur.noShowRatePct}%, ~${m.approxNoShowCountBefore} citas): <strong>${formatEUR(m.currentNoShowLoss)}</strong></span>
         </div>
       </section>
 
       <section class="card" style="border-top:4px solid var(--primary);">
-        <div class="text-muted" style="font-size:0.85rem;">Coste con ${escapeHtml(state.brand.saasName)} al mes</div>
-        <div style="font-size:1.85rem;font-weight:800;color:var(--primary);margin:6px 0;">${formatEUR(m.withUmpolungCents)}</div>
-        <div class="text-muted" style="font-size:0.82rem;">
-          Suscripción ${formatEUR(saas.monthlyPriceCents)} · WhatsApp 0 € · No-shows estimados (${saas.expectedNoShowRatePct}%)
+        <div class="text-muted" style="font-size:0.85rem;">Tu cuota con ${escapeHtml(state.brand.saasName)}</div>
+        <div style="font-size:1.85rem;font-weight:800;color:var(--primary);margin:6px 0;">${formatEUR(saas.monthlyPriceCents)}<span style="font-size:0.95rem;font-weight:600;">/mes</span></div>
+        <div class="text-muted" style="font-size:0.84rem;display:flex;flex-direction:column;gap:3px;">
+          <span>• Recordatorios WhatsApp: <strong>0,00 €</strong> (incluidos)</span>
+          <span>• Plantones bajan al ${saas.expectedNoShowRatePct}%: <strong>recuperas ~${m.recoveredAppts} citas</strong> (+${formatEUR(m.savedNoShowsCents)})</span>
         </div>
       </section>
 
       <section class="card" style="border-top:4px solid var(--success);">
-        <div class="text-muted" style="font-size:0.85rem;">Impacto neto mensual (Ahorro + Bonos + Retención)</div>
+        <div class="text-muted" style="font-size:0.85rem;">Beneficio extra estimado cada mes</div>
         <div style="font-size:1.85rem;font-weight:800;color:var(--success);margin:6px 0;">+${formatEUR(m.monthlyNetBenefitCents)}</div>
-        <div class="text-muted" style="font-size:0.82rem;">
-          Extra bonos y retención: +${formatEUR(m.gainExtraCents)}/mes · <strong>+${formatEUR(m.annualNetBenefitCents)}/año</strong>
+        <div class="text-muted" style="font-size:0.84rem;display:flex;flex-direction:column;gap:3px;">
+          <span>• Ahorro directo (cuota + SMS + plantones): <strong>+${formatEUR(m.directSavingsCents)}</strong></span>
+          <span>• Caja extra (bonos + fidelización): <strong>+${formatEUR(m.gainExtraCents)}</strong></span>
+          <span>• Al año: <strong>+${formatEUR(m.annualNetBenefitCents)}</strong></span>
         </div>
       </section>
     </div>
