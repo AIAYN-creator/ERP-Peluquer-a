@@ -13,6 +13,9 @@ import { renderBarbersView } from "./views/barbers.js";
 import { renderClientsView } from "./views/clients.js";
 import { renderVouchersView } from "./views/vouchers.js";
 import { renderPosView } from "./views/pos.js";
+import { renderBookingView } from "./views/booking.js";
+import { renderDashboardView } from "./views/dashboard.js";
+import { renderSettingsView } from "./views/settings.js";
 
 const NAV_ITEMS = [
   { id: "dashboard", label: "Dashboard ROI", icon: "📊", requires: "view_dashboard" },
@@ -127,11 +130,12 @@ function renderActiveView() {
   const container = document.getElementById("main-content");
   if (!container) return;
 
-  const state = getState();
-  const user = getCurrentUser();
-  const roleLabel = isOwnerSession() ? "Titular" : "Empleado";
   const ctx = { render: renderAll, toast: showToast };
 
+  if (activeView === "dashboard") {
+    renderDashboardView(container, ctx);
+    return;
+  }
   if (activeView === "agenda") {
     renderAgendaView(container, ctx);
     return;
@@ -152,42 +156,13 @@ function renderActiveView() {
     renderPosView(container, ctx);
     return;
   }
-  if (activeView === "settings") {
-    renderSettingsShellView(container, state, user, roleLabel);
+  if (activeView === "booking") {
+    renderBookingView(container, ctx);
     return;
   }
-
-  const navInfo = NAV_ITEMS.find((i) => i.id === activeView);
-  const activeBarbers = state.barbers.filter((b) => b.active).length;
-
-  container.innerHTML = `
-    <section class="card">
-      <div class="card-header">
-        <h2 class="card-title">${navInfo?.icon || ""} ${navInfo?.label || activeView}</h2>
-        <span class="badge badge-primary">${roleLabel}: ${user.name}</span>
-      </div>
-      <p class="text-muted">
-        Módulo preparado sobre el shell de <strong>${state.brand.saasName}</strong> para
-        <strong>${state.salon.name}</strong> (${activeBarbers} profesionales activos,
-        ${state.services.length} servicios, ${state.clients.length} clientes y
-        ${state.appointments.length} citas en <code>localStorage</code>).
-      </p>
-      <div class="grid-3" style="margin-top: 16px;">
-        <div class="card">
-          <div class="text-muted" style="font-size:0.85rem;">Permiso Dashboard ROI</div>
-          <div style="margin-top:6px;font-weight:700;">${can("view_dashboard") ? "✅ Permitido" : "🔒 Oculto para empleado"}</div>
-        </div>
-        <div class="card">
-          <div class="text-muted" style="font-size:0.85rem;">Permiso Apariencia y Precios</div>
-          <div style="margin-top:6px;font-weight:700;">${can("manage_appearance") ? "✅ Permitido" : "🔒 Solo titular"}</div>
-        </div>
-        <div class="card">
-          <div class="text-muted" style="font-size:0.85rem;">Permiso Agenda y Caja</div>
-          <div style="margin-top:6px;font-weight:700;">${can("manage_appointments") ? "✅ Permitido" : "🔒 Bloqueado"}</div>
-        </div>
-      </div>
-    </section>
-  `;
+  if (activeView === "settings") {
+    renderSettingsView(container, ctx);
+  }
 }
 
 function renderSettingsShellView(container, state) {
