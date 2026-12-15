@@ -110,8 +110,11 @@ export function renderDashboardView(container, ctx) {
 
   container.innerHTML = `
     <div class="grid-3" style="margin-bottom:18px;">
-      <section class="card" style="border-top:4px solid var(--danger);">
-        <div class="text-muted" style="font-size:0.85rem;">Lo que pagas y pierdes hoy al mes</div>
+      <section class="card" style="border-top:4px solid var(--danger);cursor:pointer;" data-roi-detail="lose" title="Pulsa para ver el cálculo exacto">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+          <div class="text-muted" style="font-size:0.85rem;">Lo que pagas y pierdes hoy al mes</div>
+          <span class="badge" style="font-size:0.72rem;">🔍 Ver cálculo</span>
+        </div>
         <div style="font-size:1.85rem;font-weight:800;color:var(--danger);margin:6px 0;">${formatEUR(m.loseTodayCents)}</div>
         <div class="text-muted" style="font-size:0.84rem;display:flex;flex-direction:column;gap:3px;">
           <span>• Cuota Booksy + SMS: <strong>${formatEUR(m.booksyFixed + m.smsCost)}</strong></span>
@@ -120,8 +123,11 @@ export function renderDashboardView(container, ctx) {
         </div>
       </section>
 
-      <section class="card" style="border-top:4px solid var(--primary);">
-        <div class="text-muted" style="font-size:0.85rem;">Tu cuota con ${escapeHtml(state.brand.saasName)}</div>
+      <section class="card" style="border-top:4px solid var(--primary);cursor:pointer;" data-roi-detail="umpolung" title="Pulsa para ver el cálculo exacto">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+          <div class="text-muted" style="font-size:0.85rem;">Tu cuota con ${escapeHtml(state.brand.saasName)}</div>
+          <span class="badge" style="font-size:0.72rem;">🔍 Ver cálculo</span>
+        </div>
         <div style="font-size:1.85rem;font-weight:800;color:var(--primary);margin:6px 0;">${formatEUR(saas.monthlyPriceCents)}<span style="font-size:0.95rem;font-weight:600;">/mes</span></div>
         <div class="text-muted" style="font-size:0.84rem;display:flex;flex-direction:column;gap:3px;">
           <span>• Recordatorios WhatsApp: <strong>0,00 €</strong> (incluidos)</span>
@@ -129,8 +135,11 @@ export function renderDashboardView(container, ctx) {
         </div>
       </section>
 
-      <section class="card" style="border-top:4px solid var(--success);">
-        <div class="text-muted" style="font-size:0.85rem;">Beneficio extra estimado cada mes</div>
+      <section class="card" style="border-top:4px solid var(--success);cursor:pointer;" data-roi-detail="gain" title="Pulsa para ver el cálculo exacto">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+          <div class="text-muted" style="font-size:0.85rem;">Beneficio extra estimado cada mes</div>
+          <span class="badge" style="font-size:0.72rem;">🔍 Ver cálculo</span>
+        </div>
         <div style="font-size:1.85rem;font-weight:800;color:var(--success);margin:6px 0;">+${formatEUR(m.monthlyNetBenefitCents)}</div>
         <div class="text-muted" style="font-size:0.84rem;display:flex;flex-direction:column;gap:3px;">
           <span>• Ahorro directo (cuota + SMS + plantones): <strong>+${formatEUR(m.directSavingsCents)}</strong></span>
@@ -180,12 +189,89 @@ export function renderDashboardView(container, ctx) {
       </div>
       <div class="grid-3">${phasesHtml}</div>
     </section>
+
+    <div class="modal-backdrop" id="modal-roi-detail" role="dialog" aria-modal="true">
+      <div class="modal-dialog" style="max-width:540px;">
+        <div class="modal-header">
+          <h3 class="modal-title" id="roi-detail-title">Desglose del cálculo</h3>
+          <button type="button" class="btn btn-outline btn-sm" id="btn-close-roi-detail">✕</button>
+        </div>
+        <div id="roi-detail-body"></div>
+      </div>
+    </div>
   `;
 
-  bindDashboardEvents(ctx);
+  bindDashboardEvents(ctx, state, m);
 }
 
-function bindDashboardEvents(ctx) {
+function openRoiDetailModal(kind, state, m) {
+  const cur = state.roi.current;
+  const saas = state.roi.saas;
+  const titleEl = document.getElementById("roi-detail-title");
+  const bodyEl = document.getElementById("roi-detail-body");
+  if (!titleEl || !bodyEl) return;
+
+  const row = (label, formula, result) => `
+    <div style="padding:10px 0;border-bottom:1px solid var(--border);">
+      <div style="display:flex;justify-content:space-between;gap:10px;">
+        <strong>${label}</strong>
+        <strong>${result}</strong>
+      </div>
+      <div class="text-muted" style="font-size:0.84rem;margin-top:2px;">${formula}</div>
+    </div>
+  `;
+
+  if (kind === "lose") {
+    titleEl.textContent = "Cómo calculamos lo que pierdes hoy";
+    bodyEl.innerHTML = `
+      ${row("Cuota plataforma", `${formatEUR(cur.booksyMonthlyBaseCents)} base + (${cur.staffCount} − 1) × ${formatEUR(cur.booksyExtraStaffMonthlyCents)}`, formatEUR(m.booksyFixed))}
+      ${row("SMS recordatorio", `${cur.smsPerMonth} SMS/mes × ${formatEUR(cur.smsUnitCostCents)}`, formatEUR(m.smsCost))}
+      ${row("Comisiones nuevos clientes", `${cur.newClientsFromBooksyPerMonth} clientes × ${formatEUR(m.avgTicketCents)} × ${cur.booksyNewClientCommissionPct}%`, formatEUR(m.booksyCommission))}
+      ${row("Dinero perdido en plantones", `${cur.appointmentsPerMonth} citas × ${cur.noShowRatePct}% × ${formatEUR(m.avgTicketCents)}`, formatEUR(m.currentNoShowLoss))}
+      <div style="display:flex;justify-content:space-between;padding-top:12px;font-size:1.05rem;">
+        <strong>Total mensual</strong>
+        <strong style="color:var(--danger);">${formatEUR(m.loseTodayCents)}</strong>
+      </div>
+    `;
+  } else if (kind === "umpolung") {
+    titleEl.textContent = `Detalle de ${state.brand.saasName}`;
+    const expectedLoss = Math.round(cur.appointmentsPerMonth * (saas.expectedNoShowRatePct / 100) * m.avgTicketCents);
+    bodyEl.innerHTML = `
+      ${row("Cuota fija mensual", "Sin suplemento por peluquero ni permanencia", `${formatEUR(saas.monthlyPriceCents)}/mes`)}
+      ${row("Recordatorios por WhatsApp", "Mensajes ilimitados incluidos en la cuota", "0,00 €/mes")}
+      ${row("Plantones con WhatsApp", `Bajan del ${cur.noShowRatePct}% al ${saas.expectedNoShowRatePct}% (${cur.appointmentsPerMonth} citas × ${saas.expectedNoShowRatePct}% × ${formatEUR(m.avgTicketCents)})`, formatEUR(expectedLoss))}
+      ${row("Citas recuperadas al mes", `~${m.approxNoShowCountBefore} plantones antes − ~${m.approxNoShowCountBefore - m.recoveredAppts} ahora = ~${m.recoveredAppts} citas`, `+${formatEUR(m.savedNoShowsCents)}`)}
+    `;
+  } else {
+    titleEl.textContent = "Cómo calculamos el beneficio extra";
+    bodyEl.innerHTML = `
+      ${row("Ahorro directo mensual", `Pierdes hoy (${formatEUR(m.loseTodayCents)}) − Coste total con ${state.brand.saasName} (${formatEUR(m.withUmpolungCents)})`, `+${formatEUR(m.directSavingsCents)}`)}
+      ${row("Adelanto de caja por bonos", `${saas.vouchersSoldPerMonth} bonos/mes × ${formatEUR(saas.voucherAvgPriceCents)}`, `+${formatEUR(m.extraVouchersCents)}`)}
+      ${row("Más recurrencia sin comisiones", `${cur.appointmentsPerMonth} citas × ${saas.retentionUpliftPct}% fidelización × ${formatEUR(m.avgTicketCents)}`, `+${formatEUR(m.extraRetentionCents)}`)}
+      <div style="display:flex;justify-content:space-between;padding-top:12px;font-size:1.05rem;">
+        <strong>Total mensual / anual</strong>
+        <strong style="color:var(--success);">+${formatEUR(m.monthlyNetBenefitCents)} / +${formatEUR(m.annualNetBenefitCents)}</strong>
+      </div>
+    `;
+  }
+
+  document.getElementById("modal-roi-detail")?.classList.add("is-open");
+}
+
+function bindDashboardEvents(ctx, state, m) {
+  const container = document.getElementById("main-content");
+  if (container) {
+    container.onclick = (e) => {
+      const card = e.target.closest("[data-roi-detail]");
+      if (card) {
+        openRoiDetailModal(card.getAttribute("data-roi-detail"), state, m);
+        return;
+      }
+      if (e.target.closest("#btn-close-roi-detail") || e.target.id === "modal-roi-detail") {
+        document.getElementById("modal-roi-detail")?.classList.remove("is-open");
+      }
+    };
+  }
   const bindings = [
     ["roi-staff", (val, s) => { s.roi.current.staffCount = Number(val); }],
     ["roi-appts", (val, s) => { s.roi.current.appointmentsPerMonth = Number(val); }],
