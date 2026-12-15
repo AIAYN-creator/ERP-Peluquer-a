@@ -1,0 +1,218 @@
+name: CI / CD — Umpolung
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: "pages-${{ github.ref }}"
+  cancel-in-progress: true
+
+jobs:
+  quality-and-syntax:
+    name: Quality & JS Syntax
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "20"
+
+      - name: Check JS syntax (node --check)
+        run: |
+          while IFS= read -r -d '' file; do
+            echo "Checking $file"
+            node --check "$file"
+          done < <(find js -name '*.js' -print0)
+
+      - name: Verify required static & brand assets exist
+        run: |
+          required=(
+            index.html
+            404.html
+            offline.html
+            manifest.webmanifest
+            favicon.ico
+            LICENSE
+            README.md
+            SECURITY.md
+            assets/brand/favicon.svg
+            assets/brand/umpolung-logo.svg
+            assets/brand/umpolung-logo-dark.svg
+            assets/icons/apple-touch-icon.png
+            assets/social/og-image.png
+          )
+          for path in "${required[@]}"; do
+            if [ ! -f "$path" ]; then
+              echo "::error::Missing required file: $path"
+              exit 1
+            fi
+          done
+
+      - name: Check no debug console.log or unresolved TODO/FIXME in js/
+        run: |
+          if grep -rnE "console\.log\(|TODO|FIXME" js/; then
+            echo "::error::Found debug console.log or TODO/FIXME in js/"
+            exit 1
+          fi
+
+  security-checks:
+    name: Security & Policy Checks
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Verify CSP & no third-party CDNs in HTML
+        run: |
+          for html in index.html 404.html; do
+            if ! grep -qi 'http-equiv="Content-Security-Policy"' "$html"; then
+              echo "::error::Missing Content-Security-Policy meta tag in $html"
+              exit 1
+            fi
+            if grep -qiE '<(script|link)[^>]+(src|href)="https?://' "$html"; then
+              echo "::error::External CDN script/link found in $html (forbidden by SECURITY.md)"
+              exit 1
+            fi
+          done
+
+      - name: Verify demo upload & URL guards
+        run: |
+          if grep -q 'accept="image/\*"' js/views/settings.js; then
+            echo "::error::Logo upload must not allow SVG (accept=image/*)"
+            exit 1
+          fi
+          if grep -q 'eval(' js/ -r; then
+            echo "::error::eval() is forbidden"
+            exit 1
+          fi
+
+      - name: Scan repository for leaked secrets
+        run: |
+          if grep -rnI --exclude-dir=.git -E '(ghp_[A-Za-z0-9]{30,}|gho_[A-Za-z0-9]{30,}|AIza[0-9A-Za-z\-_]{35}|sk_live_[0-9a-zA-Z]{20,}|BEGIN (RSA|EC|OPENSSH) PRIVATE KEY)' .; then
+            echo "::error::Potential secret detected in repository"
+            exit 1
+          fi
+
+  smoke-e2e:
+    name: E2E Smoke (iPad & Mobile)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "20"
+
+      - name: Install Playwright & Chromium
+        run: |
+          npm init -y >/dev/null 2>&1
+          npm install --no-save playwright@1.49.0 >/dev/null 2>&1
+          npx playwright install chromium >/dev/null 2>&1
+
+      - name: Run headless iPad & Mobile smoke test
+        run: |
+          python3 -m http.server 4173 >/dev/null 2>&1 &
+          SERVER_PID=$!
+          trap "kill $SERVER_PID || true" EXIT
+          sleep 2
+
+          node << 'EOF'
+          const { chromium } = require("playwright");
+
+          (async () => {
+            const browser = await chromium.launch();
+            for (const vp of [
+              { name: "iPad", width: 1024, height: 768 },
+              { name: "Mobile", width: 390, height: 844 },
+            ]) {
+              const context = await browser.newContext({ viewport: { width: vp.width, height: vp.height } });
+              const page = await context.newPage();
+              const errors = [];
+
+              page.on("pageerror", (err) => errors.push(`pageerror (${vp.name}): ${err.message}`));
+              page.on("console", (msg) => {
+                if (msg.type() === "error") errors.push(`console.error (${vp.name}): ${msg.text()}`);
+              });
+              page.on("response", (res) => {
+                if (res.status() >= 400) errors.push(`HTTP ${res.status()} (${vp.name}): ${res.url()}`);
+              });
+
+              await page.goto("http://127.0.0.1:4173/index.html", { waitUntil: "networkidle" });
+
+              const views = ["agenda", "barbers", "clients", "vouchers", "pos", "booking", "settings", "dashboard"];
+              for (const v of views) {
+                const selector = vp.width >= 901
+                  ? `#sidebar-nav [data-nav="${v}"]`
+                  : `#mobile-nav [data-nav="${v}"]`;
+                await page.click(selector);
+                await page.waitForTimeout(80);
+              }
+
+              // Probar cambio de rol a Empleado (Iván) -> Dashboard ROI desaparece
+              await page.click("#btn-open-user-modal");
+              await page.click('[data-switch-user="brb-2"]');
+              const dashCount = await page.locator('#sidebar-nav [data-nav="dashboard"]').count();
+              if (dashCount !== 0) {
+                throw new Error(`Dashboard ROI should be hidden for employee (${vp.name})`);
+              }
+
+              // Volver a Titular (Pozas) con PIN 1234
+              await page.click("#btn-open-user-modal");
+              await page.click('[data-switch-user="brb-1"]');
+              await page.fill("#pin-input", "1234");
+              await page.click('#pin-form button[type="submit"]');
+              const ownerDashCount = await page.locator('#sidebar-nav [data-nav="dashboard"]').count();
+              if (ownerDashCount !== 1) {
+                throw new Error(`Dashboard ROI should be visible for owner (${vp.name})`);
+              }
+
+              if (errors.length) {
+                throw new Error(errors.join("\n"));
+              }
+              console.log(`PASS ${vp.name} (${vp.width}x${vp.height})`);
+              await context.close();
+            }
+            await browser.close();
+          })().catch((err) => {
+            console.error(err);
+            process.exit(1);
+          });
+          EOF
+
+  deploy-pages:
+    name: Deploy to GitHub Pages
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    needs: [quality-and-syntax, security-checks, smoke-e2e]
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Setup Pages
+        uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5
+
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3
+        with:
+          path: "."
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4
