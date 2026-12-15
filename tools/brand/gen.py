@@ -8,7 +8,8 @@ import sys
 from pathlib import Path
 
 BLUE = "#1D4ED8"
-CORAL = "#FF5A5F"
+CORAL = "#F0533F"
+BLUE_ON_DARK = "#4777F7"  # azul más claro para fondos oscuros (contraste 4,6:1 sobre azul noche)
 NAVY = "#0B132B"
 WHITE = "#FFFFFF"
 
@@ -44,13 +45,13 @@ def u_mark(blue=BLUE, coral=CORAL, mask_id="um", gap=U_GAP, cap_gap=True):
     ix, iy = _pt(CUT_DEG, U_R - s * 0.75)
     blue_body = (
         f'<path d="M{left_c},14 V{U_YC} A{U_R},{U_R} 0 0 0 {bx:.2f},{by:.2f}" '
-        f'fill="none" stroke="{blue}" stroke-width="{s}"/>'
-        f'<rect x="0" y="0" width="{s}" height="30" rx="7" fill="{blue}"/>'
+        f'fill="none" stroke="{blue}" stroke-width="{s}" class="pa"/>'
+        f'<rect x="0" y="0" width="{s}" height="30" rx="7" fill="{blue}" class="pa"/>'
     )
     coral_body = (
         f'<path d="M{right_c},14 V{U_YC} A{U_R},{U_R} 0 0 1 {cx:.2f},{cy:.2f}" '
-        f'fill="none" stroke="{coral}" stroke-width="{s}"/>'
-        f'<rect x="{U_W - s}" y="0" width="{s}" height="30" rx="7" fill="{coral}"/>'
+        f'fill="none" stroke="{coral}" stroke-width="{s}" class="pb"/>'
+        f'<rect x="{U_W - s}" y="0" width="{s}" height="30" rx="7" fill="{coral}" class="pb"/>'
     )
     cap = f'<rect x="-10" y="{U_CAP}" width="{U_W + 20}" height="{gap}" fill="black"/>' if cap_gap else ''
     defs = (
@@ -69,6 +70,8 @@ W = 36          # grosor
 HW = W / 2
 XT, BASE, ASC, DESC = 190, 300, 145, 362
 CUT_W = 8       # ancho de los cortes a 45°
+# Letras con corte a 45°. Menos es más: el ø es la firma; la g lleva además su remate diagonal.
+CUT_LETTERS = {"o", "u"}  # enmarcan la «l» y la «u» repite el corte de la U grande
 CUT_L = 84      # largo de cada corte (cruza el trazo entero)
 
 
@@ -101,7 +104,8 @@ def _arch_up(xl, r, top=XT, bottom=BASE):
     return f'M{xl},{top} V{yc} A{r},{r} 0 0 0 {xl + 2 * r},{yc} V{top}'
 
 
-def wordmark(x0, color, mask_id):
+def wordmark(x0, color, mask_id, cut_letters=None):
+    cut_letters = CUT_LETTERS if cut_letters is None else cut_letters
     """Devuelve (defs, cuerpo, ancho) de 'mpolung' empezando en x0."""
     parts, cuts = [], []
     x = x0
@@ -113,7 +117,8 @@ def wordmark(x0, color, mask_id):
     parts.append(f'<rect x="{x}" y="{XT}" width="{W}" height="{BASE - XT}" fill="{color}"/>')
     parts.append(f'<path d="{_arch(x + HW, r)} {_arch(x + HW + 2 * r, r)[0:0]}" {stroke}/>')
     parts.append(f'<path d="{_arch(x + HW + 2 * r, r)}" {stroke}/>')
-    cuts.append(_slash(x + (4 * r + W) / 2 + 12, XT + 55, x, x + 4 * r + W, XT, BASE))
+    if "m" in cut_letters:
+        cuts.append(_slash(x + (4 * r + W) / 2 + 12, XT + 55, x, x + 4 * r + W, XT, BASE))
     x += 4 * r + W + sp
 
     # p
@@ -121,13 +126,15 @@ def wordmark(x0, color, mask_id):
     parts.append(f'<rect x="{x}" y="{XT}" width="{W}" height="{DESC - XT}" fill="{color}"/>')
     pcx = x + HW + ro
     parts.append(f'<circle cx="{pcx}" cy="{XT + 55}" r="{ro}" {stroke}/>')
-    cuts.append(_slash(pcx, XT + 55, x, x + 2 * ro + W, XT, DESC))
+    if "p" in cut_letters:
+        cuts.append(_slash(pcx, XT + 55, x, x + 2 * ro + W, XT, DESC))
     x += HW + 2 * ro + HW + sp
 
     # o (con barra: ø)
     ocx = x + HW + ro
     parts.append(f'<circle cx="{ocx}" cy="{XT + 55}" r="{ro}" {stroke}/>')
-    cuts.append(_slash(ocx, XT + 55, x, x + 2 * ro + W, XT, BASE))
+    if "o" in cut_letters:
+        cuts.append(_slash(ocx, XT + 55, x, x + 2 * ro + W, XT, BASE))
     x += 2 * ro + W + sp
 
     # l
@@ -138,13 +145,15 @@ def wordmark(x0, color, mask_id):
     r = 37
     parts.append(f'<path d="{_arch_up(x + HW, r)}" {stroke}/>')
     parts.append(f'<rect x="{x + 2 * r}" y="{XT}" width="{W}" height="{BASE - XT}" fill="{color}"/>')
-    cuts.append(_slash(x + (2 * r + W) / 2, XT + 55, x, x + 2 * r + W, XT, BASE))
+    if "u" in cut_letters:
+        cuts.append(_slash(x + 2 * r + 14, BASE - 36, x, x + 2 * r + W, XT, BASE))  # unión cuenco-asta
     x += 2 * r + W + sp
 
     # n
     parts.append(f'<rect x="{x}" y="{XT}" width="{W}" height="{BASE - XT}" fill="{color}"/>')
     parts.append(f'<path d="{_arch(x + HW, r)}" {stroke}/>')
-    cuts.append(_slash(x + (2 * r + W) / 2, XT + 55, x, x + 2 * r + W, XT, BASE))
+    if "n" in cut_letters:
+        cuts.append(_slash(x + (2 * r + W) / 2, XT + 55, x, x + 2 * r + W, XT, BASE))
     x += 2 * r + W + sp
 
     # g
@@ -157,7 +166,8 @@ def wordmark(x0, color, mask_id):
     ex, ey = sx - 2 * ro + 10, DESC - HW
     k = 30 / math.sqrt(2)
     cuts.append(f'<line x1="{ex - k - 26:.2f}" y1="{ey - k + 26:.2f}" x2="{ex - k + 19:.2f}" y2="{ey - k - 19:.2f}" stroke="black" stroke-width="60"/>')
-    cuts.append(_slash(gcx, XT + 55, x, x + 2 * ro + W, XT, BASE))
+    if "g" in cut_letters:
+        cuts.append(_slash(gcx, XT + 55, x, x + 2 * ro + W, XT, BASE))
     x += 2 * ro + W
 
     width = x - x0
@@ -206,7 +216,8 @@ def mark_svg(blue=BLUE, coral=CORAL, pad=8, cap_gap=True, gap=U_GAP, title=True)
 
 def icon_svg(bg, size=512, inset=0.18, radius=0.0, cap_gap=True, gap=U_GAP):
     """Icono cuadrado con el símbolo centrado. inset = margen relativo."""
-    ud, ub = u_mark(mask_id="i", gap=gap, cap_gap=cap_gap)
+    blue = BLUE_ON_DARK if bg == NAVY else BLUE
+    ud, ub = u_mark(blue=blue, mask_id="i", gap=gap, cap_gap=cap_gap)
     avail = size * (1 - 2 * inset)
     sc = avail / U_H
     ox = (size - U_W * sc) / 2
@@ -226,13 +237,14 @@ def favicon_svg():
     ud, ub = u_mark(mask_id="f", gap=9, cap_gap=True)
     return (
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="-6 -0 132 132">'
+        f'<style>@media (prefers-color-scheme:dark){{path.pa{{stroke:{BLUE_ON_DARK}}}rect.pa{{fill:{BLUE_ON_DARK}}}}}</style>'
         f'<defs>{ud}</defs>{ub}</svg>'
     )
 
 
 def og_svg():
     """Imagen para compartir enlaces (1200x630): logo centrado, lema y franja de polaridad."""
-    inner = lockup(WHITE, pad=0)
+    inner = lockup(WHITE, blue=BLUE_ON_DARK, pad=0)
     m = re.match(r'<svg [^>]*viewBox="([^"]+)"[^>]*>', inner)
     vb = m.group(1)
     vw, vh = float(vb.split()[2]), float(vb.split()[3])
@@ -262,7 +274,8 @@ def main(out):
     (out / "src").mkdir(parents=True, exist_ok=True)
     files = {
         "brand/umpolung-logo.svg": lockup(NAVY),
-        "brand/umpolung-logo-dark.svg": lockup(WHITE),
+        "brand/umpolung-logo-dark.svg": lockup(WHITE, blue=BLUE_ON_DARK),
+        "brand/umpolung-mark-dark.svg": mark_svg(BLUE_ON_DARK),
         "brand/umpolung-logo-mono.svg": lockup("currentColor", "currentColor", "currentColor"),
         "brand/umpolung-mark.svg": mark_svg(),
         "brand/umpolung-mark-mono.svg": mark_svg("currentColor", "currentColor"),

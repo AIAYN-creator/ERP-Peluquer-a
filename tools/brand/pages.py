@@ -9,8 +9,8 @@ import sys
 from pathlib import Path
 
 CSS = """
-:root{--bg:#F7F5F2;--surface:#FFFFFF;--text:#0B132B;--muted:#5B6275;--border:#E3E0DB;--blue:#1D4ED8;--coral:#FF5A5F}
-@media (prefers-color-scheme:dark){:root{--bg:#0B132B;--surface:#131C3A;--text:#F2F4FA;--muted:#A3ABC2;--border:#22305A}}
+:root{--bg:#F7F5F2;--surface:#FFFFFF;--text:#0B132B;--muted:#5B6275;--border:#E3E0DB;--blue:#1D4ED8;--coral:#F0533F}
+@media (prefers-color-scheme:dark){:root{--bg:#0B132B;--surface:#131C3A;--text:#F2F4FA;--muted:#A3ABC2;--border:#22305A}path.pa{stroke:#4777F7}rect.pa{fill:#4777F7}}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%}
 body{display:flex;align-items:center;justify-content:center;padding:24px;background:var(--bg);color:var(--text);
