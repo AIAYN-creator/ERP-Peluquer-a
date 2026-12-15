@@ -25,7 +25,7 @@ const NAV_ITEMS = [
   { id: "vouchers", label: "Bonos", icon: "🎟️", requires: "use_pos" },
   { id: "pos", label: "Caja", icon: "💶", requires: "view_daily_cash" },
   { id: "booking", label: "Autocita y QR", icon: "📱", requires: "view_booking" },
-  { id: "settings", label: "Ajustes", icon: "⚙️", requires: "view_settings" },
+  { id: "settings", label: "Ajustes", icon: "⚙️", requires: "manage_appearance" },
 ];
 
 let activeView = "dashboard";

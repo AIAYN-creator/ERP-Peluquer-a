@@ -77,11 +77,10 @@ export function renderVouchersView(container, ctx) {
         ${
           canTypes
             ? `<button type="button" class="btn btn-outline btn-sm" id="btn-new-vtype">+ Crear tipo de bono</button>`
-            : `<span class="badge">🔒 Solo titular</span>`
+            : ""
         }
       </div>
       ${typesHtml}
-      ${!canTypes ? `<div class="locked-notice" style="margin-top:12px;">🔒 Solo el titular puede crear o modificar tipos de bono.</div>` : ""}
     </section>
 
     <!-- Modal vender bono -->

@@ -100,30 +100,29 @@ export function renderBarbersView(container, ctx) {
         ${
           isOwner
             ? `<button type="button" class="btn btn-primary" id="btn-add-barber">+ Añadir profesional</button>`
-            : `<span class="badge">🔒 Solo el titular añade o reordena equipo</span>`
+            : ""
         }
       </div>
     </div>
 
     <div class="grid-3">${barbersHtml}</div>
 
-    <div class="grid-2" style="margin-top:20px;">
-      <section class="card">
-        <div class="card-header">
-          <h3 class="card-title">🏷️ Catálogo de skills</h3>
-          ${can("manage_skills_catalog") ? "" : `<span class="badge">🔒 Solo titular</span>`}
-        </div>
-        <div class="chip-list" style="margin-bottom:14px;">${skillsCatalogHtml}</div>
-        ${
-          can("manage_skills_catalog")
-            ? `<form id="skill-add-form" style="display:flex;gap:8px;">
+    <div class="${can("manage_skills_catalog") ? "grid-2" : ""}" style="margin-top:20px;">
+      ${
+        can("manage_skills_catalog")
+          ? `<section class="card">
+              <div class="card-header">
+                <h3 class="card-title">🏷️ Catálogo de skills</h3>
+              </div>
+              <div class="chip-list" style="margin-bottom:14px;">${skillsCatalogHtml}</div>
+              <form id="skill-add-form" style="display:flex;gap:8px;">
                 <input type="text" id="new-skill-emoji" class="input" placeholder="✂️" style="width:64px;" maxlength="4">
                 <input type="text" id="new-skill-name" class="input" placeholder="Nueva skill (ej. Rizos)" required>
                 <button type="submit" class="btn btn-primary">Añadir</button>
-              </form>`
-            : `<div class="locked-notice">🔒 Solo el titular puede modificar el catálogo de skills.</div>`
-        }
-      </section>
+              </form>
+            </section>`
+          : ""
+      }
 
       <section class="card">
         <div class="card-header">
@@ -131,7 +130,7 @@ export function renderBarbersView(container, ctx) {
           ${
             can("manage_services")
               ? `<button type="button" class="btn btn-primary btn-sm" id="btn-add-service">+ Servicio</button>`
-              : `<span class="badge">🔒 Solo titular</span>`
+              : ""
           }
         </div>
         <div>${servicesHtml}</div>

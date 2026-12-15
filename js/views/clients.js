@@ -90,7 +90,7 @@ export function renderClientsView(container, ctx) {
             <label for="cli-notes">Notas técnicas / Preferencias</label>
             <textarea id="cli-notes" class="input" rows="3" style="min-height:76px;"></textarea>
           </div>
-          <div class="form-field" style="margin-top:10px;">
+          <div class="form-field" style="margin-top:10px;${can("manage_booking_rules") ? "" : "display:none;"}">
             <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
               <input type="checkbox" id="cli-blocked" ${can("manage_booking_rules") ? "" : "disabled"}>
               <span>Bloquear en autocita (lista de control anti-troll)</span>
