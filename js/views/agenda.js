@@ -29,7 +29,85 @@ const CHANNEL_LABELS = {
 };
 
 let selectedDate = todayISO();
+let viewMode = "day"; // "day" | "week" | "month"
+let weekBarberFilter = "all";
 let editingApptId = null;
+
+function parseISODate(iso) {
+  const [y, m, d] = iso.split("-").map(Number);
+  return new Date(y, m - 1, d, 12, 0, 0);
+}
+
+function toISODate(dt) {
+  return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`;
+}
+
+function getWeekDates(iso) {
+  const dt = parseISODate(iso);
+  const day = dt.getDay(); // 0=Sun..6=Sat
+  const diffToMon = day === 0 ? -6 : 1 - day;
+  const monday = new Date(dt);
+  monday.setDate(dt.getDate() + diffToMon);
+  return Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(monday);
+    d.setDate(monday.getDate() + i);
+    return toISODate(d);
+  });
+}
+
+function getMonthCells(iso) {
+  const dt = parseISODate(iso);
+  const year = dt.getFullYear();
+  const month = dt.getMonth();
+  const first = new Date(year, month, 1, 12, 0, 0);
+  const startDay = first.getDay() === 0 ? 6 : first.getDay() - 1; // 0=Mon..6=Sun
+  const start = new Date(first);
+  start.setDate(first.getDate() - startDay);
+  return Array.from({ length: 42 }, (_, i) => {
+    const d = new Date(start);
+    d.setDate(start.getDate() + i);
+    return { iso: toISODate(d), dayNum: d.getDate(), inMonth: d.getMonth() === month };
+  });
+}
+
+function shiftPeriod(dir) {
+  if (viewMode === "day") {
+    selectedDate = addDaysISO(selectedDate, dir);
+  } else if (viewMode === "week") {
+    selectedDate = addDaysISO(selectedDate, dir * 7);
+  } else {
+    const dt = parseISODate(selectedDate);
+    dt.setMonth(dt.getMonth() + dir);
+    selectedDate = toISODate(dt);
+  }
+}
+
+function getPeriodLabel() {
+  if (viewMode === "day") return formatDateES(selectedDate);
+  if (viewMode === "week") {
+    const wk = getWeekDates(selectedDate);
+    return `${formatDateES(wk[0])} – ${formatDateES(wk[6])}`;
+  }
+  return parseISODate(selectedDate).toLocaleDateString("es-ES", { month: "long", year: "numeric" });
+}
+
+function getApptsForExport(state, onlyMine) {
+  const me = getCurrentUser();
+  let datesSet = null;
+  if (viewMode === "day") {
+    datesSet = new Set([selectedDate]);
+  } else if (viewMode === "week") {
+    datesSet = new Set(getWeekDates(selectedDate));
+  } else {
+    const prefix = selectedDate.slice(0, 7);
+    return state.appointments.filter(
+      (a) => a.date.startsWith(prefix) && a.status !== "cancelled" && (!onlyMine || a.barberId === me?.id)
+    );
+  }
+  return state.appointments.filter(
+    (a) => datesSet.has(a.date) && a.status !== "cancelled" && (!onlyMine || a.barberId === me?.id)
+  );
+}
 
 function renderApptCard(appt, barber, state) {
   const client = state.clients.find((c) => c.id === appt.clientId);
@@ -73,14 +151,8 @@ function renderApptCard(appt, barber, state) {
   `;
 }
 
-export function renderAgendaView(container, ctx) {
-  const state = getState();
-  const activeBarbers = state.barbers
-    .filter((b) => b.active)
-    .sort((a, b) => (a.order || 0) - (b.order || 0));
-
+function renderDayBody(state, activeBarbers) {
   const dayAppts = state.appointments.filter((a) => a.date === selectedDate);
-
   const columnsHtml = activeBarbers
     .map((barber) => {
       const colAppts = dayAppts
@@ -105,25 +177,157 @@ export function renderAgendaView(container, ctx) {
     })
     .join("");
 
+  return `<div class="agenda-board">${columnsHtml || `<div class="card"><p class="text-muted">No hay profesionales activos.</p></div>`}</div>`;
+}
+
+function renderWeekBody(state, activeBarbers) {
+  const weekDates = getWeekDates(selectedDate);
+  const today = todayISO();
+
+  const filterBar = `
+    <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px;flex-wrap:wrap;">
+      <span class="text-muted" style="font-size:0.85rem;font-weight:600;">Profesional:</span>
+      <button type="button" class="btn btn-sm ${weekBarberFilter === "all" ? "btn-primary" : "btn-outline"}" data-week-barber="all">Todos</button>
+      ${activeBarbers
+        .map(
+          (b) => `<button type="button" class="btn btn-sm ${weekBarberFilter === b.id ? "btn-primary" : "btn-outline"}" data-week-barber="${b.id}">${escapeHtml(b.name)}</button>`
+        )
+        .join("")}
+    </div>
+  `;
+
+  const colsHtml = weekDates
+    .map((iso) => {
+      const dayAppts = state.appointments
+        .filter(
+          (a) =>
+            a.date === iso &&
+            a.status !== "cancelled" &&
+            (weekBarberFilter === "all" || a.barberId === weekBarberFilter)
+        )
+        .sort((a, b) => a.start.localeCompare(b.start));
+
+      const eventsHtml = dayAppts
+        .map((a) => {
+          const client = state.clients.find((c) => c.id === a.clientId);
+          const barber = state.barbers.find((b) => b.id === a.barberId);
+          const service = state.services.find((s) => s.id === a.serviceId);
+          const st = STATUS_META[a.status] || STATUS_META.pending;
+          return `
+            <button type="button" class="week-event" style="border-left-color:${barber?.color || "var(--primary)"};" data-appt-edit="${a.id}">
+              <div style="display:flex;justify-content:space-between;gap:4px;font-weight:700;">
+                <span>${escapeHtml(a.start)}</span>
+                <span style="opacity:0.75;">${escapeHtml(barber?.name || "")}</span>
+              </div>
+              <div style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(client?.name || "Cliente")}</div>
+              <div class="text-muted" style="font-size:0.72rem;display:flex;justify-content:space-between;gap:4px;">
+                <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(service?.name || "")}</span>
+                <span>${st.label}</span>
+              </div>
+            </button>
+          `;
+        })
+        .join("");
+
+      return `
+        <section class="week-day-col">
+          <header class="week-day-head ${iso === today ? "is-today" : ""}" data-jump-day="${iso}" style="cursor:pointer;">
+            <span>${formatDateES(iso)}</span>
+            <span>${dayAppts.length}</span>
+          </header>
+          <div class="week-day-body">
+            ${eventsHtml || `<span class="text-muted" style="font-size:0.78rem;">Libre</span>`}
+          </div>
+        </section>
+      `;
+    })
+    .join("");
+
+  return `${filterBar}<div class="week-grid">${colsHtml}</div>`;
+}
+
+function renderMonthBody(state) {
+  const cells = getMonthCells(selectedDate);
+  const today = todayISO();
+  const weekdays = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"]
+    .map((d) => `<div class="month-weekday">${d}</div>`)
+    .join("");
+
+  const cellsHtml = cells
+    .map((cell) => {
+      const dayAppts = state.appointments
+        .filter((a) => a.date === cell.iso && a.status !== "cancelled")
+        .sort((a, b) => a.start.localeCompare(b.start));
+
+      const visibleDots = dayAppts.slice(0, 12).map((a) => {
+        const barber = state.barbers.find((b) => b.id === a.barberId);
+        return `<span class="cal-dot" style="background:${barber?.color || "var(--primary)"};" title="${escapeHtml(a.start)} ${escapeHtml(barber?.name || "")}"></span>`;
+      });
+      const extra = dayAppts.length > 12 ? `<span class="text-muted" style="font-size:0.7rem;">+${dayAppts.length - 12}</span>` : "";
+
+      return `
+        <button
+          type="button"
+          class="month-cell ${cell.inMonth ? "" : "is-outside"} ${cell.iso === today ? "is-today" : ""}"
+          data-jump-day="${cell.iso}"
+        >
+          <div style="display:flex;justify-content:space-between;align-items:center;width:100%;">
+            <strong>${cell.dayNum}</strong>
+            ${dayAppts.length ? `<span class="text-muted" style="font-size:0.72rem;">${dayAppts.length}</span>` : ""}
+          </div>
+          <div class="dot-row">${visibleDots.join("")}${extra}</div>
+        </button>
+      `;
+    })
+    .join("");
+
+  return `
+    <div class="card" style="padding:14px;">
+      <div class="month-grid" style="margin-bottom:6px;">${weekdays}</div>
+      <div class="month-grid">${cellsHtml}</div>
+      <div class="text-muted" style="font-size:0.8rem;margin-top:10px;">
+        1 punto = 1 cita (color de cada profesional). Toca cualquier día para abrir su agenda en detalle.
+      </div>
+    </div>
+  `;
+}
+
+export function renderAgendaView(container, ctx) {
+  const state = getState();
+  const activeBarbers = state.barbers
+    .filter((b) => b.active)
+    .sort((a, b) => (a.order || 0) - (b.order || 0));
+
+  let bodyHtml = "";
+  if (viewMode === "day") bodyHtml = renderDayBody(state, activeBarbers);
+  else if (viewMode === "week") bodyHtml = renderWeekBody(state, activeBarbers);
+  else bodyHtml = renderMonthBody(state);
+
   container.innerHTML = `
     <div class="view-toolbar">
       <div class="toolbar-group">
+        <div class="segmented" role="group" aria-label="Modo de vista">
+          <button type="button" class="${viewMode === "day" ? "is-active" : ""}" data-agenda-mode="day">Día</button>
+          <button type="button" class="${viewMode === "week" ? "is-active" : ""}" data-agenda-mode="week">Semana</button>
+          <button type="button" class="${viewMode === "month" ? "is-active" : ""}" data-agenda-mode="month">Mes</button>
+        </div>
         <button type="button" class="btn btn-outline btn-sm" id="agenda-prev-day">◀</button>
         <input type="date" class="input" id="agenda-date-input" value="${selectedDate}" style="width:auto;">
         <button type="button" class="btn btn-outline btn-sm" id="agenda-next-day">▶</button>
-        <button type="button" class="btn btn-outline btn-sm" id="agenda-today">Hoy (${formatDateES(todayISO())})</button>
+        <button type="button" class="btn btn-outline btn-sm" id="agenda-today">Hoy</button>
+        <span class="badge" style="text-transform:capitalize;">${escapeHtml(getPeriodLabel())}</span>
       </div>
       <div class="toolbar-group">
         ${
           isOwnerSession()
-            ? `<button type="button" class="btn btn-outline" id="btn-export-day-ics">
-                📅 Exportar toda la empresa (.ics)
+            ? `<button type="button" class="btn btn-outline btn-sm" id="btn-export-day-ics">
+                📅 Empresa (.ics)
               </button>
               <button type="button" class="btn btn-outline btn-sm" id="btn-export-my-ics">
-                📅 Solo mis citas (.ics)
+                📅 Mis citas (.ics)
               </button>`
-            : `<button type="button" class="btn btn-outline" id="btn-export-my-ics">
-                📅 Exportar mi agenda (.ics)
+            : `<button type="button" class="btn btn-outline btn-sm" id="btn-export-my-ics">
+                📅 Mi agenda (.ics)
               </button>`
         }
         ${
@@ -134,9 +338,7 @@ export function renderAgendaView(container, ctx) {
       </div>
     </div>
 
-    <div class="agenda-board">
-      ${columnsHtml || `<div class="card"><p class="text-muted">No hay profesionales activos.</p></div>`}
-    </div>
+    ${bodyHtml}
 
     <div class="modal-backdrop" id="modal-appt" role="dialog" aria-modal="true">
       <div class="modal-dialog" style="max-width:540px;">
@@ -287,13 +489,35 @@ function bindAgendaEvents(ctx) {
   if (!container) return;
 
   container.onclick = (e) => {
+    const modeBtn = e.target.closest("[data-agenda-mode]");
+    if (modeBtn) {
+      viewMode = modeBtn.getAttribute("data-agenda-mode");
+      ctx.render();
+      return;
+    }
+
+    const weekBarberBtn = e.target.closest("[data-week-barber]");
+    if (weekBarberBtn) {
+      weekBarberFilter = weekBarberBtn.getAttribute("data-week-barber");
+      ctx.render();
+      return;
+    }
+
+    const jumpBtn = e.target.closest("[data-jump-day]");
+    if (jumpBtn) {
+      selectedDate = jumpBtn.getAttribute("data-jump-day");
+      viewMode = "day";
+      ctx.render();
+      return;
+    }
+
     if (e.target.closest("#agenda-prev-day")) {
-      selectedDate = addDaysISO(selectedDate, -1);
+      shiftPeriod(-1);
       ctx.render();
       return;
     }
     if (e.target.closest("#agenda-next-day")) {
-      selectedDate = addDaysISO(selectedDate, 1);
+      shiftPeriod(1);
       ctx.render();
       return;
     }
@@ -312,42 +536,40 @@ function bindAgendaEvents(ctx) {
     }
     if (e.target.closest("#btn-export-day-ics") && isOwnerSession()) {
       const state = getState();
-      const dayAppts = state.appointments.filter((a) => a.date === selectedDate);
-      if (!dayAppts.length) {
-        ctx.toast("No hay citas ese día para exportar.");
+      const appts = getApptsForExport(state, false);
+      if (!appts.length) {
+        ctx.toast("No hay citas en este periodo para exportar.");
         return;
       }
       const ics = buildIcsContent({
-        appointments: dayAppts,
+        appointments: appts,
         barbers: state.barbers,
         services: state.services,
         clients: state.clients,
         salon: state.salon,
       });
-      downloadIcsFile(`empresa-${selectedDate}.ics`, ics);
-      ctx.toast(`Exportadas ${dayAppts.length} citas de toda la empresa (.ics)`);
+      downloadIcsFile(`empresa-${viewMode}-${selectedDate}.ics`, ics);
+      ctx.toast(`Exportadas ${appts.length} citas de toda la empresa (.ics)`);
       return;
     }
 
     if (e.target.closest("#btn-export-my-ics")) {
       const state = getState();
       const me = getCurrentUser();
-      const myAppts = state.appointments.filter(
-        (a) => a.date === selectedDate && a.barberId === me?.id
-      );
-      if (!myAppts.length) {
-        ctx.toast("No tienes citas ese día para exportar.");
+      const appts = getApptsForExport(state, true);
+      if (!appts.length) {
+        ctx.toast("No tienes citas en este periodo para exportar.");
         return;
       }
       const ics = buildIcsContent({
-        appointments: myAppts,
+        appointments: appts,
         barbers: state.barbers,
         services: state.services,
         clients: state.clients,
         salon: state.salon,
       });
-      downloadIcsFile(`agenda-${me?.name?.toLowerCase() || "mia"}-${selectedDate}.ics`, ics);
-      ctx.toast(`Exportadas ${myAppts.length} citas de ${me?.name || "tu agenda"} (.ics)`);
+      downloadIcsFile(`agenda-${me?.name?.toLowerCase() || "mia"}-${viewMode}-${selectedDate}.ics`, ics);
+      ctx.toast(`Exportadas ${appts.length} citas de ${me?.name || "tu agenda"} (.ics)`);
       return;
     }
 
