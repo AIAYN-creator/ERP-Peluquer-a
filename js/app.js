@@ -8,6 +8,11 @@ import {
   can,
 } from "./store.js";
 import { applySalonTheme, getContrastText } from "./theme.js";
+import { renderAgendaView } from "./views/agenda.js";
+import { renderBarbersView } from "./views/barbers.js";
+import { renderClientsView } from "./views/clients.js";
+import { renderVouchersView } from "./views/vouchers.js";
+import { renderPosView } from "./views/pos.js";
 
 const NAV_ITEMS = [
   { id: "dashboard", label: "Dashboard ROI", icon: "📊", requires: "view_dashboard" },
@@ -125,8 +130,28 @@ function renderActiveView() {
   const state = getState();
   const user = getCurrentUser();
   const roleLabel = isOwnerSession() ? "Titular" : "Empleado";
+  const ctx = { render: renderAll, toast: showToast };
 
-  // Si un módulo específico aún no se ha implementado, mostramos la vista base funcional
+  if (activeView === "agenda") {
+    renderAgendaView(container, ctx);
+    return;
+  }
+  if (activeView === "barbers") {
+    renderBarbersView(container, ctx);
+    return;
+  }
+  if (activeView === "clients") {
+    renderClientsView(container, ctx);
+    return;
+  }
+  if (activeView === "vouchers") {
+    renderVouchersView(container, ctx);
+    return;
+  }
+  if (activeView === "pos") {
+    renderPosView(container, ctx);
+    return;
+  }
   if (activeView === "settings") {
     renderSettingsShellView(container, state, user, roleLabel);
     return;
