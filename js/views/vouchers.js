@@ -48,7 +48,14 @@ export function renderVouchersView(container, ctx) {
             <strong>${escapeHtml(t.name)}</strong>
             <div class="text-muted" style="font-size:0.84rem;">${t.sessions} sesiones · ${t.validityDays} días · ${escapeHtml(srvNames)}</div>
           </div>
-          <strong>${formatEUR(t.priceCents)}</strong>
+          <div style="display:flex;align-items:center;gap:10px;">
+            <strong>${formatEUR(t.priceCents)}</strong>
+            ${
+              canTypes
+                ? `<button type="button" class="btn btn-outline btn-sm" data-del-vtype="${t.id}" aria-label="Eliminar ${escapeHtml(t.name)}" style="color:var(--danger);">🗑️</button>`
+                : ""
+            }
+          </div>
         </div>
       `;
     })
@@ -172,6 +179,19 @@ function bindVouchersEvents(ctx) {
     }
     if (e.target.closest("#btn-close-vtype") || e.target.id === "modal-vtype") {
       document.getElementById("modal-vtype")?.classList.remove("is-open");
+      return;
+    }
+    const delVType = e.target.closest("[data-del-vtype]");
+    if (delVType && can("manage_voucher_types")) {
+      const id = delVType.getAttribute("data-del-vtype");
+      const state = getState();
+      const target = state.voucherTypes.find((t) => t.id === id);
+      if (target) {
+        state.voucherTypes = state.voucherTypes.filter((t) => t.id !== id);
+        saveState();
+        ctx.render();
+        ctx.toast(`Tipo de bono "${target.name}" eliminado`);
+      }
     }
   };
 
