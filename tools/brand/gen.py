@@ -160,12 +160,12 @@ def wordmark(x0, color, mask_id, cut_letters=None):
     gcx = x + HW + ro
     parts.append(f'<circle cx="{gcx}" cy="{XT + 55}" r="{ro}" {stroke}/>')
     sx = gcx + ro  # línea central del asta derecha
-    parts.append(f'<rect x="{sx - HW}" y="{XT}" width="{W}" height="{BASE - XT + 4}" fill="{color}"/>')
-    parts.append(
-        f'<path d="M{sx},{BASE + 2} A{ro},{DESC - HW - BASE - 2} 0 0 1 {sx - ro},{DESC - HW} '
-        f'Q{sx - 2 * ro + 6},{DESC - HW} {sx - 2 * ro - 2},{DESC - HW - 5}" '
-        f'{stroke} stroke-linecap="round"/>'
-    )
+    hook = f'M{sx},{XT} V{BASE + 8} A{ro},{DESC - HW - BASE - 8} 0 0 1 {sx - 2 * ro},{DESC - HW}'
+    parts.append(f'<path d="M{sx},{XT} V{BASE + 4} A{ro},{DESC - HW - BASE - 4} 0 0 1 {sx - ro},{DESC - HW} H{sx - 2 * ro - 6}" {stroke}/>')
+    # remate diagonal de la cola: una franja ancha cuyo borde derecho es la diagonal
+    ex, ey = sx - 2 * ro + 10, DESC - HW
+    k = 30 / math.sqrt(2)
+    cuts.append(f'<line x1="{ex - k - 26:.2f}" y1="{ey - k + 26:.2f}" x2="{ex - k + 19:.2f}" y2="{ey - k - 19:.2f}" stroke="black" stroke-width="60"/>')
     if "g" in cut_letters:
         cuts.append(_slash(gcx, XT + 55, x, x + 2 * ro + W, XT, BASE))
     x += 2 * ro + W
