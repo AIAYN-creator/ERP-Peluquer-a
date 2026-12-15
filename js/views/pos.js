@@ -1,7 +1,9 @@
 import { getState, saveState, nextId, can } from "../store.js";
-import { todayISO, formatEUR, escapeHtml, fillTemplate } from "../utils.js";
+import { getContrastText } from "../theme.js";
+import { todayISO, addDaysISO, formatEUR, escapeHtml, fillTemplate } from "../utils.js";
 
 let lastCheckoutClientId = null;
+let selectedRange = "today"; // "today" | "7d" | "all"
 
 export function findMatchingVoucher(state, clientId, serviceId) {
   return state.vouchers.find((v) => {
@@ -13,7 +15,7 @@ export function findMatchingVoucher(state, clientId, serviceId) {
 
 /**
  * Cobra una cita (por bono o por Tarjeta/Efectivo/Bizum), registra la venta en Caja
- * y devuelve un mensaje descriptivo para el toast.
+ * con su barbero asociado y devuelve un mensaje descriptivo para el toast.
  */
 export function checkoutAppointment(apptId, { method = "Tarjeta", voucherId = null } = {}) {
   const state = getState();
@@ -37,6 +39,7 @@ export function checkoutAppointment(apptId, { method = "Tarjeta", voucherId = nu
       id: nextId("vta"),
       date: todayISO(),
       clientId: appt.clientId,
+      barberId: appt.barberId,
       concept: `${service?.name || "Servicio"} (canje bono)`,
       amountCents: 0,
       method: "Bono",
@@ -58,6 +61,7 @@ export function checkoutAppointment(apptId, { method = "Tarjeta", voucherId = nu
     id: nextId("vta"),
     date: todayISO(),
     clientId: appt.clientId,
+    barberId: appt.barberId,
     concept: service?.name || "Servicio",
     amountCents,
     method,
@@ -71,46 +75,101 @@ export function checkoutAppointment(apptId, { method = "Tarjeta", voucherId = nu
   };
 }
 
-export function renderPosView(container, ctx) {
-  const state = getState();
+function inRange(isoDate, range) {
+  if (range === "all") return true;
   const today = todayISO();
-  const pendingAppts = state.appointments
-    .filter((a) => a.date === today && (a.status === "confirmed" || a.status === "pending"))
-    .sort((a, b) => a.start.localeCompare(b.start));
+  if (range === "today") return isoDate === today;
+  const minDate = addDaysISO(today, -6);
+  return isoDate >= minDate && isoDate <= today;
+}
 
-  const todaySales = state.sales.filter((s) => s.date === today);
-  const dailyTotalCents = todaySales.reduce((acc, s) => acc + (s.amountCents || 0), 0);
+export function renderPosView(container, ctx) {
+  if (!can("view_daily_cash")) {
+    container.innerHTML = `<div class="locked-notice">🔒 Solo el titular puede revisar la Caja y las cuentas del salón.</div>`;
+    return;
+  }
 
-  const pendingHtml = pendingAppts
-    .map((a) => {
-      const client = state.clients.find((c) => c.id === a.clientId);
-      const service = state.services.find((s) => s.id === a.serviceId);
-      const barber = state.barbers.find((b) => b.id === a.barberId);
-      const voucher = findMatchingVoucher(state, a.clientId, a.serviceId);
-      const remaining = voucher ? voucher.sessionsTotal - voucher.sessionsUsed : 0;
+  const state = getState();
+  const salesInRange = state.sales.filter((s) => inRange(s.date, selectedRange));
+  const apptsInRange = state.appointments.filter((a) => inRange(a.date, selectedRange));
+
+  const totalCashCents = salesInRange.reduce((acc, s) => acc + (s.amountCents || 0), 0);
+  const byMethod = { Tarjeta: 0, Efectivo: 0, Bizum: 0, BonoCount: 0 };
+  for (const s of salesInRange) {
+    if (s.method === "Bono") byMethod.BonoCount += 1;
+    else if (byMethod[s.method] !== undefined) byMethod[s.method] += s.amountCents || 0;
+  }
+
+  const paidSalesCount = salesInRange.filter((s) => s.method !== "Bono").length;
+  const avgTicketCents = paidSalesCount ? Math.round(totalCashCents / paidSalesCount) : 0;
+
+  const doneCount = apptsInRange.filter((a) => a.status === "done").length;
+  const noShowAppts = apptsInRange.filter((a) => a.status === "noshow");
+  const noShowLostCents = noShowAppts.reduce((acc, a) => {
+    const srv = state.services.find((s) => s.id === a.serviceId);
+    return acc + (srv?.priceCents || 0);
+  }, 0);
+
+  // Desglose por profesional
+  const barberRowsHtml = [...state.barbers]
+    .sort((a, b) => (a.order || 0) - (b.order || 0))
+    .map((b) => {
+      const bSales = salesInRange.filter((s) => s.barberId === b.id);
+      const bRevenue = bSales.reduce((acc, s) => acc + (s.amountCents || 0), 0);
+      const bDone = apptsInRange.filter((a) => a.barberId === b.id && a.status === "done").length;
+      const bVoucherUses = bSales.filter((s) => s.method === "Bono").length;
+      const bNoShows = apptsInRange.filter((a) => a.barberId === b.id && a.status === "noshow").length;
+      const sharePct = totalCashCents ? Math.round((bRevenue / totalCashCents) * 100) : 0;
+      const bAvg = bDone ? Math.round(bRevenue / bDone) : 0;
 
       return `
-        <div class="card" style="padding:14px;">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
-            <div>
-              <strong>${escapeHtml(a.start)} · ${escapeHtml(client?.name || "Cliente")}</strong>
-              <div class="text-muted" style="font-size:0.86rem;">
-                ${escapeHtml(service?.name || "")} con ${escapeHtml(barber?.name || "")} · ${formatEUR(service?.priceCents || 0)}
+        <div class="card" style="padding:14px;border-left:5px solid ${b.color};">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px;">
+            <div style="display:flex;align-items:center;gap:10px;">
+              <span class="avatar" style="background:${b.color};color:${getContrastText(b.color)};">${escapeHtml(b.name.slice(0, 2).toUpperCase())}</span>
+              <div>
+                <strong>${escapeHtml(b.name)}</strong>
+                <div class="text-muted" style="font-size:0.8rem;">${bDone} servicios · ${bVoucherUses} bonos · ${bNoShows} no-show</div>
               </div>
             </div>
-            <div style="display:flex;gap:8px;flex-wrap:wrap;">
-              ${
-                voucher
-                  ? `<button type="button" class="btn btn-accent btn-sm" data-checkout-voucher="${a.id}:${voucher.id}">
-                      🎟️ Canjear bono (quedan ${remaining})
-                    </button>`
-                  : ""
-              }
-              <button type="button" class="btn btn-primary btn-sm" data-checkout-cash="${a.id}:Tarjeta">💳 Tarjeta</button>
-              <button type="button" class="btn btn-outline btn-sm" data-checkout-cash="${a.id}:Efectivo">💵 Efectivo</button>
-              <button type="button" class="btn btn-outline btn-sm" data-checkout-cash="${a.id}:Bizum">📲 Bizum</button>
+            <div style="text-align:right;">
+              <strong style="font-size:1.15rem;">${formatEUR(bRevenue)}</strong>
+              <div class="text-muted" style="font-size:0.8rem;">${sharePct}% del total · Ticket ${formatEUR(bAvg)}</div>
             </div>
           </div>
+          <div class="progress-track">
+            <div class="progress-fill" style="width:${sharePct}%;background:${b.color};"></div>
+          </div>
+        </div>
+      `;
+    })
+    .join("");
+
+  // Captación por canal
+  const channelCounts = {};
+  for (const a of apptsInRange) {
+    channelCounts[a.channel] = (channelCounts[a.channel] || 0) + 1;
+  }
+  const channelsHtml = Object.entries(channelCounts)
+    .sort((a, b) => b[1] - a[1])
+    .map(([ch, cnt]) => `<span class="badge">${escapeHtml(ch)}: <strong>${cnt}</strong></span>`)
+    .join("");
+
+  // Últimos movimientos
+  const recentSalesHtml = salesInRange
+    .slice(0, 10)
+    .map((s) => {
+      const client = state.clients.find((c) => c.id === s.clientId);
+      const barber = state.barbers.find((b) => b.id === s.barberId);
+      return `
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--border);gap:10px;">
+          <div>
+            <strong>${escapeHtml(s.concept)}</strong>
+            <div class="text-muted" style="font-size:0.82rem;">
+              ${escapeHtml(client?.name || "Cliente")} · ${barber ? escapeHtml(barber.name) : "Salón"} · ${escapeHtml(s.method)}
+            </div>
+          </div>
+          <strong>${s.method === "Bono" ? "🎟️ Bono" : formatEUR(s.amountCents)}</strong>
         </div>
       `;
     })
@@ -128,29 +187,65 @@ export function renderPosView(container, ctx) {
         enlaceResena: safeReviewUrl,
       })
     : "";
-
   const waHref = lastClient
     ? `https://wa.me/${lastClient.phone.replace(/\D/g, "")}?text=${encodeURIComponent(reviewMsg)}`
     : "#";
 
   container.innerHTML = `
-    <div class="grid-2" style="margin-bottom:18px;">
+    <div class="view-toolbar">
+      <h2 class="card-title" style="font-size:1.2rem;">💶 Revisión de Caja y Métricas</h2>
+      <div class="toolbar-group">
+        <button type="button" class="btn btn-sm ${selectedRange === "today" ? "btn-primary" : "btn-outline"}" data-pos-range="today">Hoy</button>
+        <button type="button" class="btn btn-sm ${selectedRange === "7d" ? "btn-primary" : "btn-outline"}" data-pos-range="7d">Últimos 7 días</button>
+        <button type="button" class="btn btn-sm ${selectedRange === "all" ? "btn-primary" : "btn-outline"}" data-pos-range="all">Todo</button>
+      </div>
+    </div>
+
+    <div class="grid-3" style="margin-bottom:18px;">
+      <section class="card">
+        <div class="text-muted" style="font-size:0.85rem;">Total facturado</div>
+        <div style="font-size:1.9rem;font-weight:800;color:var(--primary);margin:6px 0;">${formatEUR(totalCashCents)}</div>
+        <div class="text-muted" style="font-size:0.82rem;">${salesInRange.length} movimientos · Ticket medio ${formatEUR(avgTicketCents)}</div>
+      </section>
+
+      <section class="card">
+        <div class="text-muted" style="font-size:0.85rem;">Por medio de pago</div>
+        <div style="margin-top:8px;display:flex;flex-direction:column;gap:4px;font-size:0.9rem;">
+          <div>💳 Tarjeta: <strong>${formatEUR(byMethod.Tarjeta)}</strong></div>
+          <div>💵 Efectivo: <strong>${formatEUR(byMethod.Efectivo)}</strong></div>
+          <div>📲 Bizum: <strong>${formatEUR(byMethod.Bizum)}</strong></div>
+          <div>🎟️ Bonos canjeados: <strong>${byMethod.BonoCount}</strong></div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="text-muted" style="font-size:0.85rem;">Eficiencia y canales</div>
+        <div style="margin-top:8px;font-size:0.9rem;">
+          <div>✅ Completadas: <strong>${doneCount}</strong> · ⚠️ No-shows: <strong>${noShowAppts.length}</strong> (${formatEUR(noShowLostCents)} perdidos)</div>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;">
+          ${channelsHtml || `<span class="text-muted">Sin citas en el periodo</span>`}
+        </div>
+      </section>
+    </div>
+
+    <section style="margin-bottom:18px;">
+      <h3 class="card-title" style="margin-bottom:10px;">✂️ Desglose por profesional</h3>
+      <div class="grid-3">${barberRowsHtml}</div>
+    </section>
+
+    <div class="grid-2">
       <section class="card">
         <div class="card-header">
-          <h2 class="card-title">💶 Caja del día (${today})</h2>
-          <span class="badge">${todaySales.length} cobros</span>
+          <h3 class="card-title">Últimos movimientos</h3>
+          <span class="badge">${salesInRange.length}</span>
         </div>
-        ${
-          can("view_daily_cash")
-            ? `<div style="font-size:2rem;font-weight:800;color:var(--primary);">${formatEUR(dailyTotalCents)}</div>
-               <div class="text-muted" style="font-size:0.86rem;">Incluye ventas de servicios y bonos de hoy.</div>`
-            : `<div class="locked-notice">🔒 Total de caja oculto para empleados (solo el titular lo ve).</div>`
-        }
+        ${recentSalesHtml || `<p class="text-muted" style="margin:0;">Aún no hay cobros registrados en este periodo. Pulsa «Hecha» en cualquier cita de la Agenda para registrar uno.</p>`}
       </section>
 
       <section class="card">
         <div class="card-header">
-          <h2 class="card-title">⭐ Pedir reseña en Google Maps</h2>
+          <h3 class="card-title">⭐ Pedir reseña en Google Maps</h3>
           <span class="badge badge-success">Posicionamiento gratis</span>
         </div>
         ${
@@ -160,20 +255,10 @@ export function renderPosView(container, ctx) {
                  <button type="button" class="btn btn-primary btn-sm" id="btn-sim-review-wa">📲 Simular envío WhatsApp</button>
                  <a href="${waHref}" target="_blank" rel="noopener" class="btn btn-outline btn-sm" style="text-decoration:none;">Abrir WhatsApp real</a>
                </div>`
-            : `<p class="text-muted" style="margin:0;">Cobra una cita de hoy para lanzar aquí en 1 clic la petición de reseña en Google Maps por WhatsApp.</p>`
+            : `<p class="text-muted" style="margin:0;">En cuanto marques una cita como «Hecha» en la Agenda, aquí aparecerá listo el WhatsApp para pedirle reseña en Google Maps.</p>`
         }
       </section>
     </div>
-
-    <section class="card">
-      <div class="card-header">
-        <h3 class="card-title">Citas de hoy pendientes de cobro (${pendingAppts.length})</h3>
-        ${can("apply_discounts") ? `<span class="badge badge-accent">Descuentos habilitados</span>` : `<span class="badge">Sin permiso de descuentos</span>`}
-      </div>
-      <div style="display:flex;flex-direction:column;gap:10px;">
-        ${pendingHtml || `<p class="text-muted">Todas las citas de hoy están cobradas.</p>`}
-      </div>
-    </section>
   `;
 
   bindPosEvents(ctx, reviewMsg, lastClient);
@@ -184,21 +269,10 @@ function bindPosEvents(ctx, reviewMsg, lastClient) {
   if (!container) return;
 
   container.onclick = (e) => {
-    const voucherBtn = e.target.closest("[data-checkout-voucher]");
-    if (voucherBtn) {
-      const [apptId, voucherId] = voucherBtn.getAttribute("data-checkout-voucher").split(":");
-      const res = checkoutAppointment(apptId, { method: "Bono", voucherId });
-      if (res.ok) ctx.render();
-      ctx.toast(res.message);
-      return;
-    }
-
-    const cashBtn = e.target.closest("[data-checkout-cash]");
-    if (cashBtn) {
-      const [apptId, method] = cashBtn.getAttribute("data-checkout-cash").split(":");
-      const res = checkoutAppointment(apptId, { method });
-      if (res.ok) ctx.render();
-      ctx.toast(res.message);
+    const rangeBtn = e.target.closest("[data-pos-range]");
+    if (rangeBtn) {
+      selectedRange = rangeBtn.getAttribute("data-pos-range");
+      ctx.render();
       return;
     }
 

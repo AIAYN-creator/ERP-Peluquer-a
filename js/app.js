@@ -23,7 +23,7 @@ const NAV_ITEMS = [
   { id: "barbers", label: "Equipo y Servicios", icon: "✂️", requires: "view_agenda" },
   { id: "clients", label: "Clientes", icon: "👤", requires: "manage_clients" },
   { id: "vouchers", label: "Bonos", icon: "🎟️", requires: "use_pos" },
-  { id: "pos", label: "Caja", icon: "💶", requires: "use_pos" },
+  { id: "pos", label: "Caja", icon: "💶", requires: "view_daily_cash" },
   { id: "booking", label: "Autocita y QR", icon: "📱", requires: "view_booking" },
   { id: "settings", label: "Ajustes", icon: "⚙️", requires: "view_settings" },
 ];
