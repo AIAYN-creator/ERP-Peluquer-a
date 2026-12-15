@@ -104,6 +104,7 @@ export function renderPosView(container, ctx) {
   const avgTicketCents = paidSalesCount ? Math.round(totalCashCents / paidSalesCount) : 0;
 
   const doneCount = apptsInRange.filter((a) => a.status === "done").length;
+  const cancelledCount = apptsInRange.filter((a) => a.status === "cancelled").length;
   const noShowAppts = apptsInRange.filter((a) => a.status === "noshow");
   const noShowLostCents = noShowAppts.reduce((acc, a) => {
     const srv = state.services.find((s) => s.id === a.serviceId);
@@ -221,7 +222,7 @@ export function renderPosView(container, ctx) {
       <section class="card">
         <div class="text-muted" style="font-size:0.85rem;">Eficiencia y canales</div>
         <div style="margin-top:8px;font-size:0.9rem;">
-          <div>✅ Completadas: <strong>${doneCount}</strong> · ⚠️ No-shows: <strong>${noShowAppts.length}</strong> (${formatEUR(noShowLostCents)} perdidos)</div>
+          <div>✅ Completadas: <strong>${doneCount}</strong> · 🚫 Canceladas: <strong>${cancelledCount}</strong> · ⚠️ No-shows: <strong>${noShowAppts.length}</strong> (${formatEUR(noShowLostCents)} perdidos)</div>
         </div>
         <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;">
           ${channelsHtml || `<span class="text-muted">Sin citas en el periodo</span>`}

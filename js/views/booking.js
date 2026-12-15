@@ -319,11 +319,12 @@ function bindBookingEvents(ctx, waAppt) {
 
     if (e.target.closest("#btn-wa-cancel") && waAppt) {
       const state = getState();
-      state.appointments = state.appointments.filter((a) => a.id !== waAppt.id);
+      const target = state.appointments.find((a) => a.id === waAppt.id);
+      if (target) target.status = "cancelled";
       state.messages.unshift({ id: nextId("msg"), clientId: waAppt.clientId, type: "cancellation", sentAt: new Date().toISOString() });
       saveState();
       ctx.render();
-      ctx.toast("Cliente canceló por WhatsApp → Hueco liberado en Agenda");
+      ctx.toast("Cliente canceló por WhatsApp → Cita marcada como Cancelada");
       return;
     }
 
@@ -358,8 +359,14 @@ function bindBookingEvents(ctx, waAppt) {
       phone: document.getElementById("bk-phone").value.trim(),
     };
 
+    const normalizedPhone = normalizePhone(payload.phone);
+    if (normalizedPhone.length < 9) {
+      feedback.innerHTML = `<div class="badge badge-danger" style="padding:10px 12px;border-radius:8px;width:100%;">📱 Introduce un número de WhatsApp válido (mínimo 9 dígitos).</div>`;
+      return;
+    }
+
     const existingClient = state.clients.find(
-      (c) => normalizePhone(c.phone) === normalizePhone(payload.phone)
+      (c) => normalizePhone(c.phone) === normalizedPhone
     );
 
     if (existingClient?.blocked) {

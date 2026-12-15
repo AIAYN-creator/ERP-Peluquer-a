@@ -16,6 +16,7 @@ const STATUS_META = {
   pending: { label: "Pendiente", cls: "badge-warning" },
   confirmed: { label: "Confirmada", cls: "badge-primary" },
   done: { label: "Completada", cls: "badge-success" },
+  cancelled: { label: "Cancelada", cls: "badge" },
   noshow: { label: "No-show", cls: "badge-danger" },
 };
 
@@ -57,8 +58,8 @@ function renderApptCard(appt, barber, state) {
         canEdit
           ? `<div class="appt-actions">
               ${appt.status === "pending" ? `<button type="button" class="btn btn-outline btn-sm" data-appt-status="${appt.id}:confirmed">Confirmar</button>` : ""}
-              ${appt.status !== "done" ? `<button type="button" class="btn btn-primary btn-sm" data-appt-pay="${appt.id}">Hecha</button>` : ""}
-              ${appt.status !== "noshow" && appt.status !== "done" ? `<button type="button" class="btn btn-outline btn-sm" data-appt-status="${appt.id}:noshow">No-show</button>` : ""}
+              ${appt.status !== "done" && appt.status !== "cancelled" ? `<button type="button" class="btn btn-primary btn-sm" data-appt-pay="${appt.id}">Hecha</button>` : ""}
+              ${appt.status !== "noshow" && appt.status !== "done" && appt.status !== "cancelled" ? `<button type="button" class="btn btn-outline btn-sm" data-appt-status="${appt.id}:noshow">No-show</button>` : ""}
               <button type="button" class="btn btn-outline btn-sm" data-appt-edit="${appt.id}">Editar</button>
               ${
                 isOwnerSession() || appt.barberId === getCurrentUser()?.id
@@ -182,6 +183,7 @@ export function renderAgendaView(container, ctx) {
               <option value="confirmed">Confirmada</option>
               <option value="pending">Pendiente</option>
               <option value="done">Completada</option>
+              <option value="cancelled">Cancelada</option>
               <option value="noshow">No-show</option>
             </select>
           </div>
