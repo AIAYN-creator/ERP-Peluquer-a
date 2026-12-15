@@ -4,7 +4,7 @@
  */
 
 export const STORAGE_KEY = "umpolung-demo-v1";
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 
 function addDaysISO(offsetDays) {
   const d = new Date();
@@ -231,7 +231,7 @@ function buildSeedData() {
         verificar: true,
       },
       saas: {
-        monthlyPriceCents: 3900,
+        monthlyPriceCents: 3000,
         whatsappCostPerMessageCents: 0,
         expectedNoShowRatePct: 3,
         vouchersSoldPerMonth: 8,
