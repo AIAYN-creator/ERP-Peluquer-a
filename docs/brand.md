@@ -3,7 +3,11 @@
 ## Concepto
 
 - **Símbolo:** una **U** mayúscula con forma de imán de herradura. El polo azul y el polo coral representan la polaridad, y el corte diagonal de abajo es la inversión: *umpolung*. Para el producto, la idea es que atraes al cliente y se queda contigo.
-- **Logotipo:** «mpolung» en una tipografía geométrica de trazo grueso. Cada letra la atraviesa entera un corte a 45°, de borde a borde, salvo la «l». La «g» termina con un remate diagonal.
+- **Logotipo:** «mpolung» en una tipografía geométrica de trazo grueso. Solo dos letras llevan un corte a 45° que las atraviesa de borde a borde:
+  - la **«ø»**, cortada por el centro (sí, se lee como el conjunto vacío, y es a propósito);
+  - la **«u»**, cortada en la unión entre el cuenco y el asta, como el corte de polaridad de la U grande.
+
+  Las dos enmarcan la «l», en el centro de la palabra. La «g» termina con un remate diagonal a 45°. Con menos cortes, la palabra se lee de un vistazo y los dos que quedan ganan fuerza.
 
 ## Archivos
 
@@ -12,9 +16,10 @@
 | `assets/brand/umpolung-logo.svg` | Logo completo sobre fondo claro (texto azul noche) |
 | `assets/brand/umpolung-logo-dark.svg` | Logo completo sobre fondo oscuro (texto blanco) |
 | `assets/brand/umpolung-logo-mono.svg` | Logo a una tinta (`currentColor`): toma el color del texto donde se inserte |
-| `assets/brand/umpolung-mark.svg` | Solo el símbolo, en color |
+| `assets/brand/umpolung-mark.svg` | Solo el símbolo, en color, sobre fondo claro |
+| `assets/brand/umpolung-mark-dark.svg` | Solo el símbolo, en color, sobre fondo oscuro (azul más claro) |
 | `assets/brand/umpolung-mark-mono.svg` | Solo el símbolo, a una tinta (`currentColor`) |
-| `assets/brand/favicon.svg` | Favicon vectorial (ranuras más anchas para que se lean en pequeño) |
+| `assets/brand/favicon.svg` | Favicon vectorial: ranuras más anchas para que se lean en pequeño, y el polo azul se aclara solo en pestañas oscuras |
 | `favicon.ico` | Favicon clásico, 16, 32 y 48 px |
 | `assets/icons/icon-192.png`, `icon-512.png` | Iconos de app (Android, escritorio) |
 | `assets/icons/icon-maskable-192.png`, `icon-maskable-512.png` | Iconos adaptables de Android, con margen de seguridad |
@@ -27,18 +32,33 @@ Todos los SVG tienen fondo transparente. Los cortes y ranuras están hechos con 
 
 ## Colores
 
-| Nombre | Hex | Uso |
-|---|---|---|
-| Azul cobalto | `#1D4ED8` | Polo azul del símbolo, botones de las páginas propias |
-| Coral | `#FF5A5F` | Polo coral del símbolo |
-| Azul noche | `#0B132B` | Texto del logo, fondos oscuros, color de tema de la app instalable |
-| Blanco | `#FFFFFF` | Texto del logo sobre fondo oscuro |
+| Nombre | Hex | Uso | Contraste |
+|---|---|---|---|
+| Azul cobalto | `#1D4ED8` | Polo azul sobre fondo claro, botones | 6,7:1 sobre blanco |
+| Azul cobalto claro | `#4777F7` | Polo azul sobre fondo oscuro | 4,6:1 sobre azul noche |
+| Coral Umpolung | `#F0533F` | Polo coral, en cualquier fondo | 3,5:1 sobre blanco · 5,3:1 sobre azul noche |
+| Coral texto | `#C43B2E` | Coral para **texto** sobre fondo claro | 5,2:1 sobre blanco |
+| Azul noche | `#0B132B` | Texto del logo, fondos oscuros, color de tema de la app | — |
+| Blanco | `#FFFFFF` | Texto del logo sobre fondo oscuro | — |
 
-El coral sobre blanco tiene un contraste de unos 3:1. Basta para el símbolo, pero **no para texto pequeño**: no uses el coral para textos.
+- **El coral es propio.** Es más anaranjado que el rosa coral de Airbnb (`#FF5A5F`), con el que se confundía, y tiene más contraste.
+- **El coral normal no vale para texto sobre blanco** (3,5:1). Para texto, usa el coral texto. Sobre azul noche, el coral normal sí vale para texto.
+- **Sobre fondos oscuros, el polo azul siempre va en azul claro.** El azul cobalto sobre azul noche solo llega a 2,7:1 y el polo se pierde. Las versiones oscuras del logo, del símbolo, de los iconos y de la imagen de enlaces ya lo llevan, y el favicon y las páginas de error lo cambian solos en modo oscuro.
 
 ## Reglas de uso
 
-1. **En las pantallas del salón, Umpolung va en segundo plano.** La protagonista es la peluquería, con su tema y su logo. Dentro de la app usa el símbolo o el logo **a una tinta** (`-mono`), en el color de texto secundario del tema. El color completo de Umpolung se reserva para nuestras superficies: favicon, icono de app, imagen de enlaces, páginas de error, web comercial.
+1. **En las pantallas del salón, Umpolung no compite con la peluquería.** La protagonista es el salón, con su tema y su logo. Dentro de la app hay dos opciones, y ninguna es el logo a todo color:
+   - **Símbolo con los colores del salón** (recomendado). Insertar el SVG del símbolo dentro del HTML y añadir esta regla al CSS de la app. Los polos toman `--primary` y `--accent` del tema del salón, así que la U encaja en cualquier ambiente y sigue siendo reconocible por su forma:
+     ```css
+     .umpolung-mark path.pa { stroke: var(--primary); }
+     .umpolung-mark rect.pa { fill: var(--primary); }
+     .umpolung-mark path.pb { stroke: var(--accent); }
+     .umpolung-mark rect.pb { fill: var(--accent); }
+     ```
+     Los polos del SVG llevan las clases `pa` (azul) y `pb` (coral) precisamente para esto. Se usan reglas CSS en vez de atributos `style` para no chocar con una política de seguridad de contenido (CSP) estricta.
+   - **Versión a una tinta** (`-mono`), en el color de texto secundario del tema, para pies de página y la firma «con Umpolung».
+
+   El color completo de Umpolung se reserva para nuestras superficies: favicon, icono de app, imagen de enlaces, páginas de error y web comercial.
 2. **Espacio libre** alrededor del logo: como mínimo, la anchura de un asta de la U por cada lado.
 3. **Tamaños mínimos:** logo completo, 120 px de ancho; símbolo solo, 16 px (el favicon ya está ajustado para eso).
 4. **No** deformar, girar, cambiar los colores de los polos, añadir sombras ni rellenar las ranuras y los cortes.
