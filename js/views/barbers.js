@@ -72,7 +72,8 @@ export function renderBarbersView(container, ctx) {
           <strong>${formatEUR(s.priceCents)}</strong>
           ${
             can("manage_services")
-              ? `<button type="button" class="btn btn-outline btn-sm" data-edit-service="${s.id}">Editar</button>`
+              ? `<button type="button" class="btn btn-outline btn-sm" data-edit-service="${s.id}">Editar</button>
+                 <button type="button" class="btn btn-outline btn-sm" data-del-service="${s.id}" aria-label="Eliminar ${escapeHtml(s.name)}" style="color:var(--danger);">🗑️</button>`
               : ""
           }
         </div>
@@ -214,7 +215,8 @@ export function renderBarbersView(container, ctx) {
               </select>
             </div>
           </div>
-          <div style="display:flex;justify-content:flex-end;margin-top:16px;">
+          <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:16px;">
+            <button type="button" class="btn btn-danger" id="btn-delete-service" style="display:none;">Eliminar</button>
             <button type="submit" class="btn btn-primary">Guardar servicio</button>
           </div>
         </form>
@@ -278,7 +280,27 @@ function openServiceModal(serviceId = null) {
   document.getElementById("srv-dur").value = s ? s.durationMin : 30;
   document.getElementById("srv-price").value = s ? (s.priceCents / 100).toFixed(2) : "15.00";
   document.getElementById("srv-active").value = s ? String(s.active) : "true";
+  const delBtn = document.getElementById("btn-delete-service");
+  if (delBtn) delBtn.style.display = s ? "inline-flex" : "none";
   document.getElementById("modal-service").classList.add("is-open");
+}
+
+function deleteServiceById(serviceId, ctx) {
+  if (!can("manage_services") || !serviceId) return;
+  const state = getState();
+  const target = state.services.find((s) => s.id === serviceId);
+  if (!target) return;
+  state.services = state.services.filter((s) => s.id !== serviceId);
+  state.barbers.forEach((b) => {
+    b.serviceIds = (b.serviceIds || []).filter((id) => id !== serviceId);
+  });
+  state.voucherTypes.forEach((t) => {
+    t.serviceIds = (t.serviceIds || []).filter((id) => id !== serviceId);
+  });
+  saveState();
+  document.getElementById("modal-service")?.classList.remove("is-open");
+  ctx.render();
+  ctx.toast(`Servicio "${target.name}" eliminado`);
 }
 
 function bindBarbersEvents(ctx) {
@@ -347,6 +369,15 @@ function bindBarbersEvents(ctx) {
     const editSrv = e.target.closest("[data-edit-service]");
     if (editSrv && can("manage_services")) {
       openServiceModal(editSrv.getAttribute("data-edit-service"));
+      return;
+    }
+    const delSrv = e.target.closest("[data-del-service]");
+    if (delSrv && can("manage_services")) {
+      deleteServiceById(delSrv.getAttribute("data-del-service"), ctx);
+      return;
+    }
+    if (e.target.closest("#btn-delete-service") && editingServiceId) {
+      deleteServiceById(editingServiceId, ctx);
       return;
     }
     if (e.target.closest("#btn-close-service-modal") || e.target.id === "modal-service") {
