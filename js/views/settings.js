@@ -74,8 +74,8 @@ export function renderSettingsView(container, ctx) {
             </select>
           </div>
           <div class="form-field">
-            <label for="set-logo-file">Logo del salón</label>
-            <input type="file" id="set-logo-file" class="input" accept="image/*" ${canAppearance ? "" : "disabled"} style="padding:7px;">
+            <label for="set-logo-file">Logo del salón (PNG, JPEG o WebP)</label>
+            <input type="file" id="set-logo-file" class="input" accept="image/png,image/jpeg,image/webp" ${canAppearance ? "" : "disabled"} style="padding:7px;">
           </div>
         </div>
         ${
@@ -200,6 +200,17 @@ function bindSettingsEvents(ctx) {
     document.getElementById("set-logo-file")?.addEventListener("change", (e) => {
       const file = e.target.files?.[0];
       if (!file) return;
+      const allowedTypes = ["image/png", "image/jpeg", "image/webp"];
+      if (!allowedTypes.includes(file.type)) {
+        ctx.toast("Solo se permiten imágenes PNG, JPEG o WebP (SVG bloqueado por seguridad).");
+        e.target.value = "";
+        return;
+      }
+      if (file.size > 1024 * 1024) {
+        ctx.toast("El logo no puede superar 1 MB.");
+        e.target.value = "";
+        return;
+      }
       const reader = new FileReader();
       reader.onload = () => {
         const state = getState();
@@ -235,11 +246,16 @@ function bindSettingsEvents(ctx) {
   document.getElementById("salon-info-form")?.addEventListener("submit", (e) => {
     e.preventDefault();
     if (!can("manage_salon_info")) return;
+    const gmapsUrl = document.getElementById("set-salon-gmaps").value.trim();
+    if (gmapsUrl && !/^https:\/\//i.test(gmapsUrl)) {
+      ctx.toast("El enlace de Google Maps debe empezar por https://");
+      return;
+    }
     const state = getState();
     state.salon.name = document.getElementById("set-salon-name").value.trim() || state.salon.name;
     state.salon.city = document.getElementById("set-salon-city").value.trim();
     state.salon.phone = document.getElementById("set-salon-phone").value.trim();
-    state.salon.googleMapsReviewUrl = document.getElementById("set-salon-gmaps").value.trim();
+    state.salon.googleMapsReviewUrl = gmapsUrl;
     saveState();
     ctx.render();
     ctx.toast("Datos del salón guardados");

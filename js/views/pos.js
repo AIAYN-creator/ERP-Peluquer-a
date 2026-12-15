@@ -59,10 +59,13 @@ export function renderPosView(container, ctx) {
   const lastClient = lastCheckoutClientId
     ? state.clients.find((c) => c.id === lastCheckoutClientId)
     : null;
+  const safeReviewUrl = /^https:\/\//i.test(state.salon.googleMapsReviewUrl || "")
+    ? state.salon.googleMapsReviewUrl
+    : "https://g.page/";
   const reviewMsg = lastClient
     ? fillTemplate(state.messageTemplates.reviewRequest, {
         nombre: lastClient.name.split(" ")[0],
-        enlaceResena: state.salon.googleMapsReviewUrl,
+        enlaceResena: safeReviewUrl,
       })
     : "";
 
