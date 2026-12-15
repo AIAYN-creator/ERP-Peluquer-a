@@ -3,12 +3,72 @@ import { todayISO, formatEUR, escapeHtml, fillTemplate } from "../utils.js";
 
 let lastCheckoutClientId = null;
 
-function findMatchingVoucher(state, clientId, serviceId) {
+export function findMatchingVoucher(state, clientId, serviceId) {
   return state.vouchers.find((v) => {
     if (v.clientId !== clientId || v.sessionsUsed >= v.sessionsTotal) return false;
     const vType = state.voucherTypes.find((t) => t.id === v.voucherTypeId);
     return vType && vType.serviceIds.includes(serviceId);
   });
+}
+
+/**
+ * Cobra una cita (por bono o por Tarjeta/Efectivo/Bizum), registra la venta en Caja
+ * y devuelve un mensaje descriptivo para el toast.
+ */
+export function checkoutAppointment(apptId, { method = "Tarjeta", voucherId = null } = {}) {
+  const state = getState();
+  const appt = state.appointments.find((a) => a.id === apptId);
+  if (!appt) return { ok: false, message: "Cita no encontrada." };
+
+  const service = state.services.find((s) => s.id === appt.serviceId);
+  const client = state.clients.find((c) => c.id === appt.clientId);
+
+  if (voucherId) {
+    const voucher = state.vouchers.find((v) => v.id === voucherId);
+    if (!voucher || voucher.sessionsUsed >= voucher.sessionsTotal) {
+      return { ok: false, message: "El bono no tiene sesiones disponibles." };
+    }
+    voucher.sessionsUsed += 1;
+    appt.status = "done";
+    appt.voucherId = voucher.id;
+    appt.paymentMethod = "Bono";
+    if (client) client.visits = (client.visits || 0) + 1;
+    state.sales.unshift({
+      id: nextId("vta"),
+      date: todayISO(),
+      clientId: appt.clientId,
+      concept: `${service?.name || "Servicio"} (canje bono)`,
+      amountCents: 0,
+      method: "Bono",
+      voucherUsedId: voucher.id,
+    });
+    lastCheckoutClientId = appt.clientId;
+    saveState();
+    return {
+      ok: true,
+      message: `Sesión descontada del bono. Quedan ${voucher.sessionsTotal - voucher.sessionsUsed}.`,
+    };
+  }
+
+  const amountCents = service?.priceCents || 0;
+  appt.status = "done";
+  appt.paymentMethod = method;
+  if (client) client.visits = (client.visits || 0) + 1;
+  state.sales.unshift({
+    id: nextId("vta"),
+    date: todayISO(),
+    clientId: appt.clientId,
+    concept: service?.name || "Servicio",
+    amountCents,
+    method,
+    voucherUsedId: null,
+  });
+  lastCheckoutClientId = appt.clientId;
+  saveState();
+  return {
+    ok: true,
+    message: `Cobrado ${formatEUR(amountCents)} (${method})`,
+  };
 }
 
 export function renderPosView(container, ctx) {
@@ -127,58 +187,18 @@ function bindPosEvents(ctx, reviewMsg, lastClient) {
     const voucherBtn = e.target.closest("[data-checkout-voucher]");
     if (voucherBtn) {
       const [apptId, voucherId] = voucherBtn.getAttribute("data-checkout-voucher").split(":");
-      const state = getState();
-      const appt = state.appointments.find((a) => a.id === apptId);
-      const voucher = state.vouchers.find((v) => v.id === voucherId);
-      const service = state.services.find((s) => s.id === appt?.serviceId);
-      const client = state.clients.find((c) => c.id === appt?.clientId);
-
-      if (appt && voucher && voucher.sessionsUsed < voucher.sessionsTotal) {
-        voucher.sessionsUsed += 1;
-        appt.status = "done";
-        appt.voucherId = voucher.id;
-        if (client) client.visits = (client.visits || 0) + 1;
-        state.sales.unshift({
-          id: nextId("vta"),
-          date: todayISO(),
-          clientId: appt.clientId,
-          concept: `${service?.name || "Servicio"} (canje bono)`,
-          amountCents: 0,
-          method: "Bono",
-          voucherUsedId: voucher.id,
-        });
-        lastCheckoutClientId = appt.clientId;
-        saveState();
-        ctx.render();
-        ctx.toast(`Sesión descontada del bono. Quedan ${voucher.sessionsTotal - voucher.sessionsUsed}.`);
-      }
+      const res = checkoutAppointment(apptId, { method: "Bono", voucherId });
+      if (res.ok) ctx.render();
+      ctx.toast(res.message);
       return;
     }
 
     const cashBtn = e.target.closest("[data-checkout-cash]");
     if (cashBtn) {
       const [apptId, method] = cashBtn.getAttribute("data-checkout-cash").split(":");
-      const state = getState();
-      const appt = state.appointments.find((a) => a.id === apptId);
-      const service = state.services.find((s) => s.id === appt?.serviceId);
-      const client = state.clients.find((c) => c.id === appt?.clientId);
-      if (appt && service) {
-        appt.status = "done";
-        if (client) client.visits = (client.visits || 0) + 1;
-        state.sales.unshift({
-          id: nextId("vta"),
-          date: todayISO(),
-          clientId: appt.clientId,
-          concept: service.name,
-          amountCents: service.priceCents,
-          method,
-          voucherUsedId: null,
-        });
-        lastCheckoutClientId = appt.clientId;
-        saveState();
-        ctx.render();
-        ctx.toast(`Cobrado ${formatEUR(service.priceCents)} (${method})`);
-      }
+      const res = checkoutAppointment(apptId, { method });
+      if (res.ok) ctx.render();
+      ctx.toast(res.message);
       return;
     }
 

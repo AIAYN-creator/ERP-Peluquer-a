@@ -10,6 +10,7 @@ import {
   buildIcsContent,
   downloadIcsFile,
 } from "../utils.js";
+import { findMatchingVoucher, checkoutAppointment } from "./pos.js";
 
 const STATUS_META = {
   pending: { label: "Pendiente", cls: "badge-warning" },
@@ -48,13 +49,15 @@ function renderApptCard(appt, barber, state) {
       </div>
       <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
         <span class="badge">${CHANNEL_LABELS[appt.channel] || appt.channel}</span>
-        ${appt.voucherId ? `<span class="badge badge-accent">🎟️ Bono</span>` : ""}
+        ${appt.paymentMethod ? `<span class="badge badge-success">💶 ${escapeHtml(appt.paymentMethod)}</span>` : ""}
+        ${appt.voucherId && !appt.paymentMethod ? `<span class="badge badge-accent">🎟️ Bono</span>` : ""}
         ${client && client.noShowCount > 0 ? `<span class="badge badge-danger">⚠️ ${client.noShowCount} no-show</span>` : ""}
       </div>
       ${
         canEdit
           ? `<div class="appt-actions">
               ${appt.status === "pending" ? `<button type="button" class="btn btn-outline btn-sm" data-appt-status="${appt.id}:confirmed">Confirmar</button>` : ""}
+              ${appt.status !== "done" && appt.status !== "noshow" && can("use_pos") ? `<button type="button" class="btn btn-primary btn-sm" data-appt-pay="${appt.id}">💶 Cobrar</button>` : ""}
               ${appt.status !== "done" ? `<button type="button" class="btn btn-outline btn-sm" data-appt-status="${appt.id}:done">Hecha</button>` : ""}
               ${appt.status !== "noshow" && appt.status !== "done" ? `<button type="button" class="btn btn-outline btn-sm" data-appt-status="${appt.id}:noshow">No-show</button>` : ""}
               <button type="button" class="btn btn-outline btn-sm" data-appt-edit="${appt.id}">Editar</button>
@@ -177,9 +180,51 @@ export function renderAgendaView(container, ctx) {
         </form>
       </div>
     </div>
+
+    <div class="modal-backdrop" id="modal-agenda-pay" role="dialog" aria-modal="true">
+      <div class="modal-dialog">
+        <div class="modal-header">
+          <h3 class="modal-title">Cobrar cita</h3>
+          <button type="button" class="btn btn-outline btn-sm" id="btn-close-agenda-pay">✕</button>
+        </div>
+        <div id="agenda-pay-body"></div>
+      </div>
+    </div>
   `;
 
   bindAgendaEvents(ctx);
+}
+
+function openPayModal(apptId) {
+  const state = getState();
+  const appt = state.appointments.find((a) => a.id === apptId);
+  if (!appt) return;
+
+  const client = state.clients.find((c) => c.id === appt.clientId);
+  const service = state.services.find((s) => s.id === appt.serviceId);
+  const barber = state.barbers.find((b) => b.id === appt.barberId);
+  const voucher = findMatchingVoucher(state, appt.clientId, appt.serviceId);
+  const remaining = voucher ? voucher.sessionsTotal - voucher.sessionsUsed : 0;
+
+  document.getElementById("agenda-pay-body").innerHTML = `
+    <p style="margin:0 0 14px;">
+      <strong>${escapeHtml(client?.name || "Cliente")}</strong> · ${escapeHtml(service?.name || "Servicio")}<br>
+      <span class="text-muted">Atendido por ${escapeHtml(barber?.name || "")} · Total: <strong>${formatEUR(service?.priceCents || 0)}</strong></span>
+    </p>
+    <div style="display:flex;flex-direction:column;gap:8px;">
+      ${
+        voucher
+          ? `<button type="button" class="btn btn-accent" data-agenda-pay-confirm="${appt.id}:Bono:${voucher.id}">
+              🎟️ Canjear 1 sesión de bono (quedan ${remaining})
+            </button>`
+          : ""
+      }
+      <button type="button" class="btn btn-primary" data-agenda-pay-confirm="${appt.id}:Tarjeta:">💳 Cobrar con Tarjeta</button>
+      <button type="button" class="btn btn-outline" data-agenda-pay-confirm="${appt.id}:Efectivo:">💵 Cobrar en Efectivo</button>
+      <button type="button" class="btn btn-outline" data-agenda-pay-confirm="${appt.id}:Bizum:">📲 Cobrar por Bizum</button>
+    </div>
+  `;
+  document.getElementById("modal-agenda-pay").classList.add("is-open");
 }
 
 function openApptModal(apptId = null) {
@@ -303,6 +348,27 @@ function bindAgendaEvents(ctx) {
         ctx.render();
         ctx.toast(`Cita actualizada a "${STATUS_META[nextStatus]?.label || nextStatus}"`);
       }
+      return;
+    }
+
+    const payBtn = e.target.closest("[data-appt-pay]");
+    if (payBtn && can("use_pos")) {
+      openPayModal(payBtn.getAttribute("data-appt-pay"));
+      return;
+    }
+
+    if (e.target.closest("#btn-close-agenda-pay") || e.target.id === "modal-agenda-pay") {
+      document.getElementById("modal-agenda-pay")?.classList.remove("is-open");
+      return;
+    }
+
+    const payConfirm = e.target.closest("[data-agenda-pay-confirm]");
+    if (payConfirm && can("use_pos")) {
+      const [apptId, method, voucherId] = payConfirm.getAttribute("data-agenda-pay-confirm").split(":");
+      const res = checkoutAppointment(apptId, { method, voucherId: voucherId || null });
+      document.getElementById("modal-agenda-pay")?.classList.remove("is-open");
+      if (res.ok) ctx.render();
+      ctx.toast(res.message);
       return;
     }
 
