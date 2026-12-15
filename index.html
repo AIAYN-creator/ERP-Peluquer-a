@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Peluquería Pozas · Umpolung</title>
+  <link rel="stylesheet" href="styles/tokens.css">
+  <link rel="stylesheet" href="styles/layout.css">
+  <link rel="stylesheet" href="styles/components.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" aria-label="Navegación principal">
+      <div class="salon-brand">
+        <div class="salon-logo" id="salon-logo" aria-hidden="true">PP</div>
+        <div class="salon-brand-text">
+          <h1 class="salon-name" id="salon-name">Peluquería Pozas</h1>
+          <div class="salon-city" id="salon-city">Valencia</div>
+        </div>
+      </div>
+
+      <nav class="nav-list" id="sidebar-nav"></nav>
+
+      <div class="sidebar-footer">
+        <button type="button" class="btn btn-outline btn-sm" id="btn-reset-demo">
+          🔄 Resetear demo
+        </button>
+      </div>
+    </aside>
+
+    <header class="topbar">
+      <div class="topbar-title-group">
+        <h2 class="topbar-view-title" id="topbar-view-title">Dashboard ROI</h2>
+      </div>
+      <div class="topbar-actions">
+        <button type="button" class="user-chip" id="btn-open-user-modal" aria-label="Cambiar de usuario">
+          <span class="avatar" id="current-user-avatar">P</span>
+          <span class="user-chip-meta">
+            <span class="user-chip-name" id="current-user-name">Pozas</span>
+            <span class="user-chip-role" id="current-user-role">Titular</span>
+          </span>
+          <span aria-hidden="true">▾</span>
+        </button>
+      </div>
+    </header>
+
+    <main class="main-content" id="main-content"></main>
+
+    <footer class="app-footer">
+      <span id="footer-brand">Umpolung · Damos la vuelta a tu agenda: tus clientes, sin comisiones</span>
+      <span>Demo interactiva · Datos locales en este navegador</span>
+    </footer>
+  </div>
+
+  <nav class="mobile-nav" id="mobile-nav" aria-label="Navegación móvil"></nav>
+
+  <!-- Modal selector de usuario + PIN de titular -->
+  <div class="modal-backdrop" id="modal-user" role="dialog" aria-modal="true" aria-labelledby="modal-user-title">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3 class="modal-title" id="modal-user-title">¿Quién eres?</h3>
+        <button type="button" class="btn btn-outline btn-sm" id="btn-close-user-modal" aria-label="Cerrar">✕</button>
+      </div>
+      <div id="user-list"></div>
+
+      <div id="pin-box" style="display:none;margin-top:14px;padding-top:14px;border-top:1px solid var(--border);">
+        <form id="pin-form">
+          <label for="pin-input" style="display:block;font-weight:600;margin-bottom:6px;">
+            PIN de titular <span class="text-muted" style="font-weight:400;">(PIN demo: 1234)</span>
+          </label>
+          <div style="display:flex;gap:8px;">
+            <input
+              type="password"
+              inputmode="numeric"
+              maxlength="4"
+              id="pin-input"
+              class="input"
+              placeholder="1234"
+              autocomplete="off"
+            >
+            <button type="submit" class="btn btn-primary">Entrar</button>
+          </div>
+          <div id="pin-error" style="color:var(--danger);font-size:0.85rem;margin-top:6px;"></div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
