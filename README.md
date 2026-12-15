@@ -52,3 +52,10 @@ Al ser una aplicación web estática (HTML5 + CSS3 + JavaScript ES6+ modular con
 
 1. Abrir `index.html` en el navegador o levantar un servidor estático local (`python -m http.server`).
 2. Lista para desplegar directamente en **GitHub Pages**.
+
+---
+
+## Licencia
+
+Software propietario. **Todos los derechos reservados** — consulta el archivo [LICENSE](LICENSE) para más detalles. Queda prohibida la copia, duplicación, modificación o redistribución sin autorización expresa por escrito.
+
