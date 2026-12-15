@@ -9,7 +9,9 @@
 
 > **Damos la vuelta a tu agenda: tus clientes, sin comisiones.**
 
-> **Estado:** demo funcional en desarrollo, para validarla en iPad con **Peluquería Pozas** (Valencia).
+> **Estado:** demo funcional publicada en GitHub Pages para validarla en iPad con **Peluquería Pozas** (Valencia).
+>
+> 🔗 **Demo en vivo:** [https://aiayn-creator.github.io/ERP-Peluquer-a/](https://aiayn-creator.github.io/ERP-Peluquer-a/)
 
 Umpolung es un software de gestión «todo en uno» y de marca blanca para peluquerías y barberías independientes de 1 a 10 profesionales. Se inspira en la claridad de [Tactivo](https://tactivo.es/) y resuelve problemas reales del día a día: SMS sin tildes, bonos en papel, agendas multiprofesional confusas y comisiones por cada cita.
 
