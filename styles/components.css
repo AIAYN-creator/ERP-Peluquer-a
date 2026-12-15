@@ -310,3 +310,28 @@
     text-align: center;
   }
 }
+
+/* Símbolo Umpolung adaptado al tema del salón */
+.umpolung-mark {
+  width: 18px;
+  height: 20px;
+  vertical-align: -4px;
+  margin-right: 6px;
+}
+
+.umpolung-mark path.pa {
+  stroke: var(--primary);
+}
+
+.umpolung-mark rect.pa {
+  fill: var(--primary);
+}
+
+.umpolung-mark path.pb {
+  stroke: var(--accent);
+}
+
+.umpolung-mark rect.pb {
+  fill: var(--accent);
+}
+
