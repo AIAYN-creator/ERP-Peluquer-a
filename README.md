@@ -1,4 +1,9 @@
-<!-- Logo de Umpolung pendiente: los bocetos están en marcha. Sustituir este comentario por el logo cuando esté aprobado. -->
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/brand/umpolung-logo-dark.svg">
+    <img src="assets/brand/umpolung-logo.svg" alt="Umpolung" width="520">
+  </picture>
+</p>
 
 # Umpolung — Gestión para peluquerías y barberías
 
@@ -98,8 +103,15 @@ Requisitos de seguridad para llegar ahí: [SECURITY.md](SECURITY.md).
 ```text
 .
 ├── index.html       # Shell de la app (navegación adaptada a iPad, vistas y modales)
-├── assets/          # Recursos estáticos (logos, iconos)
-├── docs/            # Documentación técnica y funcional
+├── 404.html         # Página de error 404 (autocontenida)
+├── offline.html     # Página «sin conexión» para la futura app instalable
+├── manifest.webmanifest  # Nombre, colores e iconos para instalar la app
+├── favicon.ico
+├── assets/
+│   ├── brand/       # Logo, símbolo y favicon en SVG (color, oscuro y una tinta)
+│   ├── icons/       # Iconos de app (192, 512, maskable, Apple)
+│   └── social/      # Imagen para previsualizar enlaces (1200×630)
+├── docs/            # Documentación técnica y funcional (incluye la guía de marca)
 ├── js/
 │   ├── store.js     # Estado, datos de ejemplo, roles y persistencia en localStorage
 │   ├── utils.js     # Moneda, fechas, .ics y plantillas de WhatsApp
@@ -108,6 +120,7 @@ Requisitos de seguridad para llegar ahí: [SECURITY.md](SECURITY.md).
 │   ├── tokens.css      # Variables de tema del salón y colores de estado
 │   ├── layout.css      # Shell responsive, iPad primero
 │   └── components.css  # Tarjetas, agenda, modales, calculadora
+├── tools/brand/     # Generador de logo, iconos y páginas a partir de la geometría
 ├── SECURITY.md      # Capas de seguridad de la demo y de producción
 ├── LICENSE
 └── README.md
