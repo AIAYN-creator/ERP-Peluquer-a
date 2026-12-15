@@ -57,8 +57,7 @@ function renderApptCard(appt, barber, state) {
         canEdit
           ? `<div class="appt-actions">
               ${appt.status === "pending" ? `<button type="button" class="btn btn-outline btn-sm" data-appt-status="${appt.id}:confirmed">Confirmar</button>` : ""}
-              ${appt.status !== "done" && appt.status !== "noshow" && can("use_pos") ? `<button type="button" class="btn btn-primary btn-sm" data-appt-pay="${appt.id}">💶 Cobrar</button>` : ""}
-              ${appt.status !== "done" ? `<button type="button" class="btn btn-outline btn-sm" data-appt-status="${appt.id}:done">Hecha</button>` : ""}
+              ${appt.status !== "done" ? `<button type="button" class="btn btn-primary btn-sm" data-appt-pay="${appt.id}">Hecha</button>` : ""}
               ${appt.status !== "noshow" && appt.status !== "done" ? `<button type="button" class="btn btn-outline btn-sm" data-appt-status="${appt.id}:noshow">No-show</button>` : ""}
               <button type="button" class="btn btn-outline btn-sm" data-appt-edit="${appt.id}">Editar</button>
               <button type="button" class="btn btn-outline btn-sm" data-appt-ics="${appt.id}" title="Descargar .ics para Google Calendar">📅 .ics</button>
@@ -184,7 +183,7 @@ export function renderAgendaView(container, ctx) {
     <div class="modal-backdrop" id="modal-agenda-pay" role="dialog" aria-modal="true">
       <div class="modal-dialog">
         <div class="modal-header">
-          <h3 class="modal-title">Cobrar cita</h3>
+          <h3 class="modal-title">¿Cómo pagó?</h3>
           <button type="button" class="btn btn-outline btn-sm" id="btn-close-agenda-pay">✕</button>
         </div>
         <div id="agenda-pay-body"></div>
@@ -219,9 +218,10 @@ function openPayModal(apptId) {
             </button>`
           : ""
       }
-      <button type="button" class="btn btn-primary" data-agenda-pay-confirm="${appt.id}:Tarjeta:">💳 Cobrar con Tarjeta</button>
-      <button type="button" class="btn btn-outline" data-agenda-pay-confirm="${appt.id}:Efectivo:">💵 Cobrar en Efectivo</button>
-      <button type="button" class="btn btn-outline" data-agenda-pay-confirm="${appt.id}:Bizum:">📲 Cobrar por Bizum</button>
+      <button type="button" class="btn btn-primary" data-agenda-pay-confirm="${appt.id}:Tarjeta:">💳 Tarjeta</button>
+      <button type="button" class="btn btn-outline" data-agenda-pay-confirm="${appt.id}:Efectivo:">💵 Efectivo</button>
+      <button type="button" class="btn btn-outline" data-agenda-pay-confirm="${appt.id}:Bizum:">📲 Bizum</button>
+      <button type="button" class="btn btn-outline btn-sm" data-appt-status="${appt.id}:done" style="margin-top:4px;">Completar sin registrar cobro</button>
     </div>
   `;
   document.getElementById("modal-agenda-pay").classList.add("is-open");
@@ -334,6 +334,7 @@ function bindAgendaEvents(ctx) {
 
     const statusBtn = e.target.closest("[data-appt-status]");
     if (statusBtn && can("manage_appointments")) {
+      document.getElementById("modal-agenda-pay")?.classList.remove("is-open");
       const [apptId, nextStatus] = statusBtn.getAttribute("data-appt-status").split(":");
       const state = getState();
       const appt = state.appointments.find((a) => a.id === apptId);
