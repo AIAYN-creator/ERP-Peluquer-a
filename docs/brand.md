@@ -7,7 +7,7 @@
   - la **«ø»**, cortada por el centro (sí, se lee como el conjunto vacío, y es a propósito);
   - la **«u»**, cortada en la unión entre el cuenco y el asta, como el corte de polaridad de la U grande.
 
-  Las dos enmarcan la «l», en el centro de la palabra. La «g» termina con un remate diagonal a 45°. Con menos cortes, la palabra se lee de un vistazo y los dos que quedan ganan fuerza.
+  Las dos enmarcan la «l», en el centro de la palabra. La «g» termina con una cola de curva suave redondeada. Con menos cortes, la palabra se lee de un vistazo y los dos que quedan ganan fuerza.
 
 ## Archivos
 
