@@ -378,15 +378,15 @@
 /* Agenda multiprofesional */
 .agenda-board {
   display: flex;
+  flex-wrap: wrap;
   gap: 14px;
-  overflow-x: auto;
   padding-bottom: 8px;
   align-items: flex-start;
 }
 
 .agenda-col {
-  flex: 1 0 260px;
-  min-width: 260px;
+  flex: 1 1 220px;
+  min-width: 0;
   background-color: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
@@ -512,10 +512,20 @@
 
 .week-grid {
   display: grid;
-  grid-template-columns: repeat(7, minmax(150px, 1fr));
+  grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 10px;
-  overflow-x: auto;
   padding-bottom: 8px;
+}
+
+/* iPad en vertical y móvil: los días bajan en filas en vez de salirse por la derecha */
+@media (max-width: 1180px) {
+  .week-grid {
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  }
+
+  .week-day-col {
+    min-height: 0;
+  }
 }
 
 .week-day-col {
@@ -636,3 +646,433 @@
 
 
 
+
+/* ---------- Mejoras para la ronda de opiniones ---------- */
+
+.roi-card {
+  cursor: pointer;
+}
+
+.barber-filter {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.agenda-hours {
+  font-size: 0.82rem;
+  margin: 0 0 12px;
+}
+
+.agenda-board.is-single .agenda-col {
+  max-width: 640px;
+}
+
+.form-error {
+  color: var(--danger);
+  font-size: 0.88rem;
+  font-weight: 600;
+  margin-top: 12px;
+}
+
+.form-error:empty {
+  display: none;
+}
+
+.modal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.modal-actions [hidden] {
+  display: none;
+}
+
+.modal-scroll {
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+}
+
+textarea.input {
+  resize: vertical;
+  font-family: inherit;
+}
+
+.link-btn {
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  font-weight: 600;
+  color: var(--primary);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.welcome-guide {
+  margin-bottom: 18px;
+  border-left: 5px solid var(--accent);
+}
+
+.welcome-guide a {
+  color: var(--primary);
+  font-weight: 600;
+}
+
+.welcome-steps {
+  margin: 0;
+  padding-left: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 0.92rem;
+}
+
+.feedback-btn {
+  white-space: nowrap;
+}
+
+@media (max-width: 420px) {
+  .feedback-btn-text {
+    display: none;
+  }
+}
+
+/* Reservas online (vista del titular) */
+.booking-share {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.booking-qr .qr-svg,
+.qr-poster .qr-svg {
+  display: block;
+  margin: 0 auto;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+}
+
+.booking-rules {
+  margin: 0;
+  padding-left: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.88rem;
+}
+
+.qr-poster {
+  padding: 18px;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-md);
+  background: #fff;
+  color: #0b132b;
+}
+
+@media print {
+  body.printing-qr * {
+    visibility: hidden;
+  }
+
+  body.printing-qr .qr-poster,
+  body.printing-qr .qr-poster * {
+    visibility: visible;
+  }
+
+  body.printing-qr .qr-poster {
+    position: fixed;
+    inset: 0;
+    border: none;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+}
+
+/* Página de reservas para clientes */
+.pb-demo-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 14px;
+  font-size: 0.82rem;
+  background: var(--text);
+  color: var(--surface);
+}
+
+.pb-demo-bar a {
+  color: inherit;
+  font-weight: 700;
+}
+
+.pb-wrap {
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 18px 14px 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.pb-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.pb-title {
+  margin: 0;
+  font-size: 1.3rem;
+}
+
+.pb-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 16px;
+  box-shadow: var(--shadow-sm);
+  scroll-margin-top: 12px;
+}
+
+.pb-step {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 12px;
+  font-size: 1.05rem;
+}
+
+.pb-step-num {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 0.85rem;
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.pb-step-num.is-done {
+  background: var(--primary);
+  color: var(--on-primary);
+  border-color: var(--primary);
+}
+
+.pb-options {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pb-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: var(--touch-min);
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.pb-option.is-selected {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 2px var(--primary) inset;
+}
+
+.pb-option-main {
+  display: block;
+  font-weight: 700;
+}
+
+.pb-option-meta {
+  display: block;
+  font-size: 0.84rem;
+  color: var(--text-muted);
+}
+
+.pb-barber {
+  justify-content: flex-start;
+  align-items: flex-start;
+}
+
+.pb-days {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 6px;
+  scroll-snap-type: x mandatory;
+}
+
+.pb-day {
+  flex: 0 0 76px;
+  scroll-snap-align: start;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 8px 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.pb-day:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.pb-day.is-selected {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--on-primary);
+}
+
+.pb-day-name {
+  font-size: 0.78rem;
+  text-transform: capitalize;
+}
+
+.pb-day-num {
+  font-size: 1.3rem;
+  font-weight: 800;
+}
+
+.pb-day-free {
+  font-size: 0.68rem;
+  opacity: 0.85;
+}
+
+.pb-hours {
+  font-size: 0.82rem;
+  margin: 10px 0;
+}
+
+.pb-hours::first-letter {
+  text-transform: uppercase;
+}
+
+.pb-slots {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+  gap: 8px;
+}
+
+.pb-slot {
+  min-height: var(--touch-min);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.pb-slot.is-selected {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--on-primary);
+}
+
+.pb-summary {
+  background: var(--surface-alt);
+  border-radius: var(--radius-md);
+  padding: 12px 14px;
+  font-size: 0.92rem;
+  line-height: 1.5;
+}
+
+.pb-form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.pb-form label {
+  font-size: 0.85rem;
+  font-weight: 600;
+  margin-top: 6px;
+}
+
+.pb-otp {
+  font-size: 1.4rem;
+  letter-spacing: 0.4em;
+  text-align: center;
+}
+
+.pb-submit {
+  margin-top: 10px;
+  min-height: 50px;
+  font-size: 1.02rem;
+}
+
+.pb-message {
+  margin-top: 8px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--danger-bg);
+  color: var(--danger);
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+.pb-done {
+  text-align: center;
+}
+
+.pb-done-icon {
+  font-size: 2.6rem;
+}
+
+.pb-footer {
+  text-align: center;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: center;
+}
+
+.pb-feedback-link {
+  background: none;
+  border: none;
+  font: inherit;
+  color: var(--primary);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.pb-chosen {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: var(--surface-alt);
+}

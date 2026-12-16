@@ -62,6 +62,14 @@ export function fillTemplate(template, vars) {
   return out;
 }
 
+const ICS_STATUS_LABELS = {
+  pending: "Pendiente",
+  confirmed: "Confirmada",
+  done: "Completada",
+  cancelled: "Cancelada",
+  noshow: "No-show",
+};
+
 function icsEscape(text) {
   return String(text || "")
     .replace(/\\/g, "\\\\")
@@ -98,7 +106,7 @@ export function buildIcsContent({ appointments, barbers, services, clients, salo
     const endTime = addMinutesToTime(appt.start, duration);
 
     const summary = `${service?.name || "Cita"} - ${client?.name || "Cliente"} (${barber?.name || "Barbero"})`;
-    const desc = `Profesional: ${barber?.name || "-"}\\nCliente: ${client?.name || "-"} (${client?.phone || "-"})\\nEstado: ${appt.status}`;
+    const desc = `Profesional: ${barber?.name || "-"}\\nCliente: ${client?.name || "-"} (${client?.phone || "-"})\\nEstado: ${ICS_STATUS_LABELS[appt.status] || appt.status}`;
 
     lines.push("BEGIN:VEVENT");
     lines.push(`UID:${appt.id}@umpolung.app`);

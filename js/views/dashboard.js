@@ -30,47 +30,90 @@ function computeRoiMetrics(state) {
   const booksyCommission = Math.round(
     cur.newClientsFromBooksyPerMonth * avgTicketCents * (cur.booksyNewClientCommissionPct / 100)
   );
+  // Lo que se paga hoy a la plataforma: es dinero seguro, sale del banco cada mes.
+  const platformTodayCents = booksyFixed + smsCost + booksyCommission;
+
+  // Ahorro seguro: deja de pagarse la plataforma y se paga la cuota de Umpolung.
+  const sureSavingsCents = platformTodayCents - saas.monthlyPriceCents;
+
+  // Plantones: es una estimación, depende de que los recordatorios funcionen mejor.
   const currentNoShowLoss = Math.round(
     cur.appointmentsPerMonth * (cur.noShowRatePct / 100) * avgTicketCents
   );
-  const loseTodayCents = booksyFixed + smsCost + booksyCommission + currentNoShowLoss;
-
+  const expectedNoShowRatePct = Math.min(saas.expectedNoShowRatePct, cur.noShowRatePct);
   const expectedNoShowLoss = Math.round(
-    cur.appointmentsPerMonth * (saas.expectedNoShowRatePct / 100) * avgTicketCents
+    cur.appointmentsPerMonth * (expectedNoShowRatePct / 100) * avgTicketCents
   );
-  const withUmpolungCents = saas.monthlyPriceCents + expectedNoShowLoss;
-
-  const extraVouchersCents = saas.vouchersSoldPerMonth * saas.voucherAvgPriceCents;
-  const extraRetentionCents = Math.round(
-    cur.appointmentsPerMonth * (saas.retentionUpliftPct / 100) * avgTicketCents
-  );
-  const gainExtraCents = extraVouchersCents + extraRetentionCents;
-  const monthlyNetBenefitCents = loseTodayCents - withUmpolungCents + gainExtraCents;
-
   const savedNoShowsCents = Math.max(0, currentNoShowLoss - expectedNoShowLoss);
-  const directSavingsCents = loseTodayCents - withUmpolungCents;
   const approxNoShowCountBefore = Math.round(cur.appointmentsPerMonth * (cur.noShowRatePct / 100));
-  const approxNoShowCountAfter = Math.round(cur.appointmentsPerMonth * (saas.expectedNoShowRatePct / 100));
+  const approxNoShowCountAfter = Math.round(cur.appointmentsPerMonth * (expectedNoShowRatePct / 100));
   const recoveredAppts = Math.max(0, approxNoShowCountBefore - approxNoShowCountAfter);
+
+  // Bonos: es cobro por adelantado (liquidez), no beneficio. Esos cortes se hacen después.
+  const voucherCashAdvanceCents = saas.vouchersSoldPerMonth * saas.voucherAvgPriceCents;
 
   return {
     avgTicketCents,
     booksyFixed,
     smsCost,
     booksyCommission,
+    platformTodayCents,
+    sureSavingsCents,
+    sureSavingsYearCents: sureSavingsCents * 12,
     currentNoShowLoss,
-    loseTodayCents,
-    withUmpolungCents,
+    expectedNoShowRatePct,
+    expectedNoShowLoss,
     savedNoShowsCents,
-    directSavingsCents,
     approxNoShowCountBefore,
     recoveredAppts,
-    extraVouchersCents,
-    extraRetentionCents,
-    gainExtraCents,
-    monthlyNetBenefitCents,
-    annualNetBenefitCents: monthlyNetBenefitCents * 12,
+    voucherCashAdvanceCents,
   };
+}
+
+/**
+ * Balance mensual de cada fase del plan de transición.
+ * Mientras Booksy sigue activo se pagan las dos cuotas: solo se ahorra la parte de SMS
+ * y comisiones de los clientes ya migrados. Tras la baja, el ahorro es el ahorro seguro.
+ */
+function computePhaseBalanceCents(phase, m, saas) {
+  if (phase.cancelsPlatform) return m.sureSavingsCents;
+  const variablePart = m.smsCost + m.booksyCommission;
+  return Math.round(variablePart * (phase.migratedRecurringPct / 100)) - saas.monthlyPriceCents;
+}
+
+function signedEUR(cents) {
+  return `${cents >= 0 ? "+" : "−"}${formatEUR(Math.abs(cents))}`;
+}
+
+function renderPhasesHtml(state, m) {
+  return state.transitionPlan.phases
+    .map((phase) => {
+      const balance = computePhaseBalanceCents(phase, m, state.roi.saas);
+      return `
+        <article class="card">
+          <div class="card-header">
+            <div>
+              <span class="badge badge-primary">Días ${phase.fromDay}–${phase.toDay}</span>
+              <h3 class="card-title" style="margin-top:6px;">${escapeHtml(phase.name)}</h3>
+            </div>
+            <span class="badge badge-accent">${phase.migratedRecurringPct}% de habituales</span>
+          </div>
+          <p class="text-muted" style="font-size:0.88rem;margin:0 0 10px;">${escapeHtml(phase.summary)}</p>
+          <ul style="margin:0 0 10px;padding-left:18px;font-size:0.86rem;">
+            ${phase.goals.map((g) => `<li>${escapeHtml(g)}</li>`).join("")}
+          </ul>
+          <div style="font-size:0.86rem;font-weight:700;color:${balance >= 0 ? "var(--success)" : "var(--warning)"};">
+            ${phase.cancelsPlatform ? "Ahorro desde la baja" : "Balance en esta fase"}: ${signedEUR(balance)}/mes
+          </div>
+          ${
+            phase.cancelsPlatform
+              ? ""
+              : `<div class="text-muted" style="font-size:0.78rem;margin-top:2px;">Aún pagas Booksy y ${escapeHtml(state.brand.saasName)} a la vez.</div>`
+          }
+        </article>
+      `;
+    })
+    .join("");
 }
 
 export function renderDashboardView(container, ctx) {
@@ -84,36 +127,12 @@ export function renderDashboardView(container, ctx) {
   const saas = state.roi.saas;
   const m = computeRoiMetrics(state);
 
-  const phasesHtml = state.transitionPlan.phases
-    .map((phase) => {
-      const recurringSavedCents = Math.round((m.booksyFixed + m.smsCost) * (phase.migratedRecurringPct / 100));
-      return `
-        <article class="card">
-          <div class="card-header">
-            <div>
-              <span class="badge badge-primary">Días ${phase.fromDay}–${phase.toDay}</span>
-              <h3 class="card-title" style="margin-top:6px;">${escapeHtml(phase.name)}</h3>
-            </div>
-            <span class="badge badge-accent">${phase.migratedRecurringPct}% migrado</span>
-          </div>
-          <p class="text-muted" style="font-size:0.88rem;margin:0 0 10px;">${escapeHtml(phase.summary)}</p>
-          <ul style="margin:0 0 10px;padding-left:18px;font-size:0.86rem;">
-            ${phase.goals.map((g) => `<li>${escapeHtml(g)}</li>`).join("")}
-          </ul>
-          <div style="font-size:0.86rem;font-weight:700;color:var(--success);">
-            Ahorro progresivo estimado: ${formatEUR(recurringSavedCents)}/mes
-          </div>
-        </article>
-      `;
-    })
-    .join("");
-
   container.innerHTML = `
     <div id="roi-cards-wrap"></div>
 
     <section class="card" style="margin-bottom:18px;">
       <div class="card-header">
-        <h2 class="card-title">🎛️ Ajusta tus números reales (en vivo)</h2>
+        <h2 class="card-title">🎛️ Pon tus números reales</h2>
         <span class="badge">Ticket medio detectado: ${formatEUR(m.avgTicketCents)}</span>
       </div>
       <div class="form-grid">
@@ -147,6 +166,13 @@ export function renderDashboardView(container, ctx) {
         </div>
         <div class="form-field">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+            <label for="roi-expnoshow-num">Plantones esperados con ${escapeHtml(state.brand.saasName)} (%)</label>
+            <input type="number" id="roi-expnoshow-num" class="input" min="0" max="50" step="1" value="${saas.expectedNoShowRatePct}" style="width:92px;min-height:36px;padding:4px 8px;text-align:right;">
+          </div>
+          <input type="range" id="roi-expnoshow" min="0" max="20" value="${Math.min(20, saas.expectedNoShowRatePct)}">
+        </div>
+        <div class="form-field">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
             <label for="roi-vouchers-num">Bonos vendidos/mes</label>
             <input type="number" id="roi-vouchers-num" class="input" min="0" max="200" step="1" value="${saas.vouchersSoldPerMonth}" style="width:92px;min-height:36px;padding:4px 8px;text-align:right;">
           </div>
@@ -164,8 +190,8 @@ export function renderDashboardView(container, ctx) {
 
     <section>
       <div class="view-toolbar">
-        <h2 class="card-title" style="font-size:1.15rem;">🚀 Plan Transición 60 días — Salida sin riesgo de Booksy</h2>
-        <span class="badge badge-accent">No pagues 2 cuotas para siempre</span>
+        <h2 class="card-title" style="font-size:1.15rem;">🚀 Plan de cambio en 60 días: salir de Booksy sin perder clientes</h2>
+        <span class="badge badge-accent">Las dos cuotas solo durante la transición</span>
       </div>
       <div class="grid-3" id="roi-phases-wrap"></div>
     </section>
@@ -194,41 +220,42 @@ function updateRoiSummary(state) {
   if (cardsWrap) {
     cardsWrap.innerHTML = `
       <div class="grid-3" style="margin-bottom:18px;">
-        <section class="card" style="border-top:4px solid var(--danger);cursor:pointer;" data-roi-detail="lose" title="Pulsa para ver el cálculo exacto">
+        <section class="card roi-card" style="border-top:4px solid var(--danger);" data-roi-detail="lose" title="Pulsa para ver el cálculo exacto">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-            <div class="text-muted" style="font-size:0.85rem;">Lo que pagas y pierdes hoy al mes</div>
+            <div class="text-muted" style="font-size:0.85rem;">Lo que pagas hoy a Booksy al mes</div>
             <span class="badge" style="font-size:0.72rem;">🔍 Ver cálculo</span>
           </div>
-          <div style="font-size:1.85rem;font-weight:800;color:var(--danger);margin:6px 0;">${formatEUR(m.loseTodayCents)}</div>
+          <div style="font-size:1.85rem;font-weight:800;color:var(--danger);margin:6px 0;">${formatEUR(m.platformTodayCents)}</div>
           <div class="text-muted" style="font-size:0.84rem;display:flex;flex-direction:column;gap:3px;">
-            <span>• Cuota Booksy + SMS: <strong>${formatEUR(m.booksyFixed + m.smsCost)}</strong></span>
-            <span>• Comisiones nuevos: <strong>${formatEUR(m.booksyCommission)}</strong></span>
-            <span>• Plantones (${cur.noShowRatePct}%, ~${m.approxNoShowCountBefore} citas): <strong>${formatEUR(m.currentNoShowLoss)}</strong></span>
+            <span>• Cuota (${cur.staffCount} profesionales): <strong>${formatEUR(m.booksyFixed)}</strong></span>
+            <span>• SMS de recordatorio: <strong>${formatEUR(m.smsCost)}</strong></span>
+            <span>• Comisiones por clientes nuevos: <strong>${formatEUR(m.booksyCommission)}</strong></span>
           </div>
         </section>
 
-        <section class="card" style="border-top:4px solid var(--primary);cursor:pointer;" data-roi-detail="umpolung" title="Pulsa para ver el cálculo exacto">
+        <section class="card roi-card" style="border-top:4px solid var(--primary);" data-roi-detail="umpolung" title="Pulsa para ver el cálculo exacto">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-            <div class="text-muted" style="font-size:0.85rem;">Tu cuota con ${escapeHtml(state.brand.saasName)}</div>
+            <div class="text-muted" style="font-size:0.85rem;">Con ${escapeHtml(state.brand.saasName)}</div>
             <span class="badge" style="font-size:0.72rem;">🔍 Ver cálculo</span>
           </div>
           <div style="font-size:1.85rem;font-weight:800;color:var(--primary);margin:6px 0;">${formatEUR(saas.monthlyPriceCents)}<span style="font-size:0.95rem;font-weight:600;">/mes</span></div>
           <div class="text-muted" style="font-size:0.84rem;display:flex;flex-direction:column;gap:3px;">
-            <span>• Recordatorios WhatsApp: <strong>0,00 €</strong> (incluidos)</span>
-            <span>• Plantones bajan al ${saas.expectedNoShowRatePct}%: <strong>recuperas ~${m.recoveredAppts} citas</strong> (+${formatEUR(m.savedNoShowsCents)})</span>
+            <span>• Mismo precio con 1 o 10 profesionales</span>
+            <span>• Recordatorios por WhatsApp incluidos</span>
+            <span>• Sin comisiones: los clientes son tuyos</span>
           </div>
         </section>
 
-        <section class="card" style="border-top:4px solid var(--success);cursor:pointer;" data-roi-detail="gain" title="Pulsa para ver el cálculo exacto">
+        <section class="card roi-card" style="border-top:4px solid var(--success);" data-roi-detail="gain" title="Pulsa para ver el cálculo exacto">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-            <div class="text-muted" style="font-size:0.85rem;">Beneficio extra estimado cada mes</div>
+            <div class="text-muted" style="font-size:0.85rem;">Ahorro seguro cada mes</div>
             <span class="badge" style="font-size:0.72rem;">🔍 Ver cálculo</span>
           </div>
-          <div style="font-size:1.85rem;font-weight:800;color:var(--success);margin:6px 0;">+${formatEUR(m.monthlyNetBenefitCents)}</div>
+          <div style="font-size:1.85rem;font-weight:800;color:${m.sureSavingsCents >= 0 ? "var(--success)" : "var(--danger)"};margin:6px 0;">${signedEUR(m.sureSavingsCents)}</div>
           <div class="text-muted" style="font-size:0.84rem;display:flex;flex-direction:column;gap:3px;">
-            <span>• Ahorro directo (cuota + SMS + plantones): <strong>+${formatEUR(m.directSavingsCents)}</strong></span>
-            <span>• Caja extra (bonos + fidelización): <strong>+${formatEUR(m.gainExtraCents)}</strong></span>
-            <span>• Al año: <strong>+${formatEUR(m.annualNetBenefitCents)}</strong></span>
+            <span>• Al año: <strong>${signedEUR(m.sureSavingsYearCents)}</strong></span>
+            <span>• Si los plantones bajan del ${cur.noShowRatePct}% al ${m.expectedNoShowRatePct}%: <strong>+${formatEUR(m.savedNoShowsCents)}/mes más</strong> (estimación, ~${m.recoveredAppts} citas)</span>
+            <span>• Bonos: cobras <strong>${formatEUR(m.voucherCashAdvanceCents)}</strong> por adelantado (liquidez, no beneficio)</span>
           </div>
         </section>
       </div>
@@ -237,29 +264,7 @@ function updateRoiSummary(state) {
 
   const phasesWrap = document.getElementById("roi-phases-wrap");
   if (phasesWrap) {
-    phasesWrap.innerHTML = state.transitionPlan.phases
-      .map((phase) => {
-        const recurringSavedCents = Math.round((m.booksyFixed + m.smsCost) * (phase.migratedRecurringPct / 100));
-        return `
-          <article class="card">
-            <div class="card-header">
-              <div>
-                <span class="badge badge-primary">Días ${phase.fromDay}–${phase.toDay}</span>
-                <h3 class="card-title" style="margin-top:6px;">${escapeHtml(phase.name)}</h3>
-              </div>
-              <span class="badge badge-accent">${phase.migratedRecurringPct}% migrado</span>
-            </div>
-            <p class="text-muted" style="font-size:0.88rem;margin:0 0 10px;">${escapeHtml(phase.summary)}</p>
-            <ul style="margin:0 0 10px;padding-left:18px;font-size:0.86rem;">
-              ${phase.goals.map((g) => `<li>${escapeHtml(g)}</li>`).join("")}
-            </ul>
-            <div style="font-size:0.86rem;font-weight:700;color:var(--success);">
-              Ahorro progresivo estimado: ${formatEUR(recurringSavedCents)}/mes
-            </div>
-          </article>
-        `;
-      })
-      .join("");
+    phasesWrap.innerHTML = renderPhasesHtml(state, m);
   }
 }
 
@@ -281,36 +286,32 @@ function openRoiDetailModal(kind, state, m) {
   `;
 
   if (kind === "lose") {
-    titleEl.textContent = "Cómo calculamos lo que pierdes hoy";
+    titleEl.textContent = "Cómo calculamos lo que pagas hoy";
     bodyEl.innerHTML = `
-      ${row("Cuota plataforma", `${formatEUR(cur.booksyMonthlyBaseCents)} base + (${cur.staffCount} − 1) × ${formatEUR(cur.booksyExtraStaffMonthlyCents)}`, formatEUR(m.booksyFixed))}
-      ${row("SMS recordatorio", `${cur.smsPerMonth} SMS/mes × ${formatEUR(cur.smsUnitCostCents)}`, formatEUR(m.smsCost))}
-      ${row("Comisiones nuevos clientes", `${cur.newClientsFromBooksyPerMonth} clientes × ${formatEUR(m.avgTicketCents)} × ${cur.booksyNewClientCommissionPct}%`, formatEUR(m.booksyCommission))}
-      ${row("Dinero perdido en plantones", `${cur.appointmentsPerMonth} citas × ${cur.noShowRatePct}% × ${formatEUR(m.avgTicketCents)}`, formatEUR(m.currentNoShowLoss))}
+      ${row("Cuota de la plataforma", `${formatEUR(cur.booksyMonthlyBaseCents)} base + (${cur.staffCount} − 1) × ${formatEUR(cur.booksyExtraStaffMonthlyCents)} por profesional extra`, formatEUR(m.booksyFixed))}
+      ${row("SMS de recordatorio", `${cur.smsPerMonth} SMS/mes × ${formatEUR(cur.smsUnitCostCents)}`, formatEUR(m.smsCost))}
+      ${row("Comisiones por clientes nuevos", `${cur.newClientsFromBooksyPerMonth} clientes × ${formatEUR(m.avgTicketCents)} de ticket medio × ${cur.booksyNewClientCommissionPct}%`, formatEUR(m.booksyCommission))}
       <div style="display:flex;justify-content:space-between;padding-top:12px;font-size:1.05rem;">
         <strong>Total mensual</strong>
-        <strong style="color:var(--danger);">${formatEUR(m.loseTodayCents)}</strong>
+        <strong style="color:var(--danger);">${formatEUR(m.platformTodayCents)}</strong>
       </div>
+      <p class="text-muted" style="font-size:0.8rem;margin:12px 0 0;">Aparte, los plantones (${cur.noShowRatePct}% de ${cur.appointmentsPerMonth} citas, ~${m.approxNoShowCountBefore}) te cuestan unos ${formatEUR(m.currentNoShowLoss)} al mes en sillas vacías. No lo sumamos aquí porque no es una factura.</p>
     `;
   } else if (kind === "umpolung") {
-    titleEl.textContent = `Detalle de ${state.brand.saasName}`;
-    const expectedLoss = Math.round(cur.appointmentsPerMonth * (saas.expectedNoShowRatePct / 100) * m.avgTicketCents);
+    titleEl.textContent = `Qué pagas con ${state.brand.saasName}`;
     bodyEl.innerHTML = `
-      ${row("Cuota fija mensual", "Sin suplemento por peluquero ni permanencia", `${formatEUR(saas.monthlyPriceCents)}/mes`)}
-      ${row("Recordatorios por WhatsApp", "Mensajes ilimitados incluidos en la cuota", "0,00 €/mes")}
-      ${row("Plantones con WhatsApp", `Bajan del ${cur.noShowRatePct}% al ${saas.expectedNoShowRatePct}% (${cur.appointmentsPerMonth} citas × ${saas.expectedNoShowRatePct}% × ${formatEUR(m.avgTicketCents)})`, formatEUR(expectedLoss))}
-      ${row("Citas recuperadas al mes", `~${m.approxNoShowCountBefore} plantones antes − ~${m.approxNoShowCountBefore - m.recoveredAppts} ahora = ~${m.recoveredAppts} citas`, `+${formatEUR(m.savedNoShowsCents)}`)}
+      ${row("Cuota fija mensual", "Sin suplemento por profesional ni permanencia", `${formatEUR(saas.monthlyPriceCents)}/mes`)}
+      ${row("Recordatorios por WhatsApp", "Incluidos en la cuota", "0,00 €")}
+      ${row("Comisiones por clientes nuevos", "Ninguna: el cliente reserva en tu página", "0,00 €")}
     `;
   } else {
-    titleEl.textContent = "Cómo calculamos el beneficio extra";
+    titleEl.textContent = "Cómo calculamos el ahorro";
     bodyEl.innerHTML = `
-      ${row("Ahorro directo mensual", `Pierdes hoy (${formatEUR(m.loseTodayCents)}) − Coste total con ${state.brand.saasName} (${formatEUR(m.withUmpolungCents)})`, `+${formatEUR(m.directSavingsCents)}`)}
-      ${row("Adelanto de caja por bonos", `${saas.vouchersSoldPerMonth} bonos/mes × ${formatEUR(saas.voucherAvgPriceCents)}`, `+${formatEUR(m.extraVouchersCents)}`)}
-      ${row("Más recurrencia sin comisiones", `${cur.appointmentsPerMonth} citas × ${saas.retentionUpliftPct}% fidelización × ${formatEUR(m.avgTicketCents)}`, `+${formatEUR(m.extraRetentionCents)}`)}
-      <div style="display:flex;justify-content:space-between;padding-top:12px;font-size:1.05rem;">
-        <strong>Total mensual / anual</strong>
-        <strong style="color:var(--success);">+${formatEUR(m.monthlyNetBenefitCents)} / +${formatEUR(m.annualNetBenefitCents)}</strong>
-      </div>
+      ${row("Ahorro seguro", `Lo que pagas hoy (${formatEUR(m.platformTodayCents)}) − cuota de ${state.brand.saasName} (${formatEUR(saas.monthlyPriceCents)})`, signedEUR(m.sureSavingsCents))}
+      ${row("Al año", `${signedEUR(m.sureSavingsCents)} × 12 meses`, signedEUR(m.sureSavingsYearCents))}
+      <p class="text-muted" style="font-size:0.84rem;margin:14px 0 6px;"><strong>Además (no sumado arriba, porque depende de tu salón):</strong></p>
+      ${row("Menos plantones (estimación)", `${cur.appointmentsPerMonth} citas × (${cur.noShowRatePct}% − ${m.expectedNoShowRatePct}%) × ${formatEUR(m.avgTicketCents)}. Ajusta el porcentaje esperado con tu experiencia.`, `+${formatEUR(m.savedNoShowsCents)}`)}
+      ${row("Bonos: cobro por adelantado", `${saas.vouchersSoldPerMonth} bonos/mes × ${formatEUR(saas.voucherAvgPriceCents)}. Es dinero que entra antes, pero esos servicios se hacen después: no es beneficio extra.`, formatEUR(m.voucherCashAdvanceCents))}
     `;
   }
 
@@ -337,6 +338,7 @@ function bindDashboardEvents() {
     ["roi-appts", (val, s) => { s.roi.current.appointmentsPerMonth = Math.max(0, Number(val) || 0); }],
     ["roi-sms", (val, s) => { s.roi.current.smsPerMonth = Math.max(0, Number(val) || 0); }],
     ["roi-noshow", (val, s) => { s.roi.current.noShowRatePct = Math.max(0, Math.min(100, Number(val) || 0)); }],
+    ["roi-expnoshow", (val, s) => { s.roi.saas.expectedNoShowRatePct = Math.max(0, Math.min(100, Number(val) || 0)); }],
     ["roi-vouchers", (val, s) => { s.roi.saas.vouchersSoldPerMonth = Math.max(0, Number(val) || 0); }],
     ["roi-price", (val, s) => { s.roi.saas.monthlyPriceCents = Math.max(0, Number(val) || 0) * 100; }],
   ];

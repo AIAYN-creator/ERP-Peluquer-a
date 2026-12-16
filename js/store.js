@@ -4,7 +4,7 @@
  */
 
 export const STORAGE_KEY = "umpolung-demo-v1";
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 
 function addDaysISO(offsetDays) {
   const d = new Date();
@@ -16,13 +16,49 @@ function addDaysISO(offsetDays) {
   return `${year}-${month}-${day}`;
 }
 
+/**
+ * Fecha de ejemplo que cae en un día de jornada partida o continua (martes a viernes),
+ * para que las citas de la demo nunca queden en un día cerrado ni fuera de horario.
+ * Hacia el futuro avanza; hacia el pasado retrocede.
+ */
+function workDayISO(offsetDays) {
+  const d = new Date();
+  d.setHours(12, 0, 0, 0);
+  d.setDate(d.getDate() + offsetDays);
+  const step = offsetDays < 0 ? -1 : 1;
+  while (![2, 3, 4, 5].includes(d.getDay())) d.setDate(d.getDate() + step);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+/** Próximo sábado posterior a la fecha base (la cita de Hugo: le gustan los sábados). */
+function nextSaturdayAfterISO(baseIso) {
+  const [y, m, dd] = baseIso.split("-").map(Number);
+  const d = new Date(y, m - 1, dd, 12, 0, 0);
+  do d.setDate(d.getDate() + 1); while (d.getDay() !== 6);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
 function buildSeedData() {
+  const day0 = workDayISO(0);
+  const [y0, m0, d0] = day0.split("-").map(Number);
+  const nextWorkDay = (() => {
+    const d = new Date(y0, m0 - 1, d0, 12, 0, 0);
+    do d.setDate(d.getDate() + 1); while (![2, 3, 4, 5].includes(d.getDay()));
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  })();
+
   return {
     meta: { schemaVersion: SCHEMA_VERSION, storageKey: STORAGE_KEY, nextId: 1000 },
     brand: {
       saasName: "Umpolung",
       tagline: "Damos la vuelta a tu agenda: tus clientes, sin comisiones",
       editableBySalon: false,
+      // Número de WhatsApp (solo dígitos, con prefijo de país) que recibe las opiniones de la demo.
+      // Vacío: el botón «Opinar» deja elegir el contacto al abrir WhatsApp.
+      feedbackPhone: "",
+    },
+    ui: {
+      welcomeDismissed: false,
     },
     salon: {
       name: "Peluquería Pozas",
@@ -188,17 +224,17 @@ function buildSeedData() {
       { id: "bon-3", voucherTypeId: "btp-3", clientId: "cli-6", sessionsTotal: 10, sessionsUsed: 9, purchasedDate: addDaysISO(-340), expiresDate: addDaysISO(25), paidCents: 7500 },
     ],
     appointments: [
-      { id: "cit-1", clientId: "cli-9", barberId: "brb-1", serviceId: "srv-7", date: addDaysISO(0), start: "09:30", status: "done", channel: "telefono", voucherId: null },
-      { id: "cit-2", clientId: "cli-1", barberId: "brb-1", serviceId: "srv-2", date: addDaysISO(0), start: "10:15", status: "confirmed", channel: "whatsapp", voucherId: "bon-1" },
-      { id: "cit-3", clientId: "cli-5", barberId: "brb-2", serviceId: "srv-2", date: addDaysISO(0), start: "10:00", status: "confirmed", channel: "booksy", voucherId: null },
-      { id: "cit-4", clientId: "cli-2", barberId: "brb-2", serviceId: "srv-1", date: addDaysISO(0), start: "11:00", status: "pending", channel: "booksy", voucherId: null },
-      { id: "cit-5", clientId: "cli-6", barberId: "brb-3", serviceId: "srv-9", date: addDaysISO(0), start: "10:30", status: "confirmed", channel: "whatsapp", voucherId: null },
-      { id: "cit-6", clientId: "cli-3", barberId: "brb-1", serviceId: "srv-3", date: addDaysISO(0), start: "12:00", status: "pending", channel: "autocita", voucherId: "bon-2" },
-      { id: "cit-7", clientId: "cli-10", barberId: "brb-2", serviceId: "srv-8", date: addDaysISO(0), start: "17:00", status: "confirmed", channel: "booksy", voucherId: null },
-      { id: "cit-8", clientId: "cli-8", barberId: "brb-1", serviceId: "srv-1", date: addDaysISO(1), start: "17:30", status: "pending", channel: "qr", voucherId: null },
-      { id: "cit-9", clientId: "cli-4", barberId: "brb-3", serviceId: "srv-6", date: addDaysISO(4), start: "10:00", status: "confirmed", channel: "whatsapp", voucherId: null },
-      { id: "cit-10", clientId: "cli-2", barberId: "brb-2", serviceId: "srv-2", date: addDaysISO(-7), start: "18:00", status: "noshow", channel: "booksy", voucherId: null },
-      { id: "cit-11", clientId: "cli-1", barberId: "brb-1", serviceId: "srv-2", date: addDaysISO(-21), start: "10:15", status: "done", channel: "whatsapp", voucherId: "bon-1" },
+      { id: "cit-1", clientId: "cli-9", barberId: "brb-1", serviceId: "srv-7", date: day0, start: "09:30", status: day0 === addDaysISO(0) ? "done" : "confirmed", channel: "telefono", voucherId: null },
+      { id: "cit-2", clientId: "cli-1", barberId: "brb-1", serviceId: "srv-2", date: day0, start: "10:15", status: "confirmed", channel: "whatsapp", voucherId: "bon-1" },
+      { id: "cit-3", clientId: "cli-5", barberId: "brb-2", serviceId: "srv-2", date: day0, start: "10:00", status: "confirmed", channel: "booksy", voucherId: null },
+      { id: "cit-4", clientId: "cli-2", barberId: "brb-2", serviceId: "srv-1", date: day0, start: "11:00", status: "pending", channel: "booksy", voucherId: null },
+      { id: "cit-5", clientId: "cli-6", barberId: "brb-3", serviceId: "srv-9", date: day0, start: "10:30", status: "confirmed", channel: "whatsapp", voucherId: null },
+      { id: "cit-6", clientId: "cli-3", barberId: "brb-1", serviceId: "srv-3", date: day0, start: "12:00", status: "pending", channel: "autocita", voucherId: "bon-2" },
+      { id: "cit-7", clientId: "cli-10", barberId: "brb-2", serviceId: "srv-8", date: day0, start: "17:00", status: "confirmed", channel: "booksy", voucherId: null },
+      { id: "cit-8", clientId: "cli-8", barberId: "brb-1", serviceId: "srv-1", date: nextWorkDay, start: "17:30", status: "pending", channel: "qr", voucherId: null },
+      { id: "cit-9", clientId: "cli-4", barberId: "brb-3", serviceId: "srv-6", date: nextSaturdayAfterISO(day0), start: "10:00", status: "confirmed", channel: "whatsapp", voucherId: null },
+      { id: "cit-10", clientId: "cli-2", barberId: "brb-2", serviceId: "srv-2", date: workDayISO(-7), start: "18:00", status: "noshow", channel: "booksy", voucherId: null },
+      { id: "cit-11", clientId: "cli-1", barberId: "brb-1", serviceId: "srv-2", date: workDayISO(-21), start: "10:15", status: "done", channel: "whatsapp", voucherId: "bon-1" },
     ],
     sales: [],
     messages: [],
@@ -236,7 +272,6 @@ function buildSeedData() {
         expectedNoShowRatePct: 3,
         vouchersSoldPerMonth: 8,
         voucherAvgPriceCents: 7000,
-        retentionUpliftPct: 5,
       },
     },
     transitionPlan: {
@@ -268,6 +303,7 @@ function buildSeedData() {
           summary: "Con los habituales migrados, se da de baja la suscripción de Booksy (o se mantiene solo el perfil gratuito si existe en su plan).",
           goals: ["Baja o reducción del plan de Booksy", "Captación de nuevos por Google Maps y QR"],
           migratedRecurringPct: 90,
+          cancelsPlatform: true,
         },
       ],
     },

@@ -122,7 +122,7 @@ export function renderSettingsView(container, ctx) {
       <!-- Reglas de Autocita y Permisos -->
       <section class="card">
         <div class="card-header">
-          <h2 class="card-title">🛡️ Autocita anti-troll y Permisos</h2>
+          <h2 class="card-title">🛡️ Reservas online y permisos</h2>
           ${canBooking ? "" : `<span class="badge">🔒 Solo titular</span>`}
         </div>
         ${!canBooking ? `<div class="locked-notice" style="margin-bottom:12px;">🔒 Solo el titular puede cambiar esto.</div>` : ""}

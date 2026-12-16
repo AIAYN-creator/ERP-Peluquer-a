@@ -18,7 +18,7 @@ body {
 
 .app-shell {
   display: grid;
-  grid-template-columns: var(--sidebar-width) 1fr;
+  grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
   grid-template-rows: var(--topbar-height) 1fr auto;
   grid-template-areas:
     "sidebar topbar"
@@ -181,6 +181,7 @@ body {
   padding: 24px;
   max-width: 1360px;
   width: 100%;
+  min-width: 0;
   margin: 0 auto;
 }
 
@@ -205,7 +206,7 @@ body {
 
 @media (max-width: 900px) {
   .app-shell {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     grid-template-rows: var(--topbar-height) 1fr auto;
     grid-template-areas:
       "topbar"
@@ -249,4 +250,24 @@ body {
     font-size: 0.72rem;
     text-align: center;
   }
+}
+
+/* Página de reservas para clientes (#reservar): sin menús del salón */
+body.is-public .sidebar,
+body.is-public .topbar,
+body.is-public .app-footer,
+body.is-public .mobile-nav {
+  display: none;
+}
+
+body.is-public .app-shell {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 1fr;
+  grid-template-areas: "main";
+  padding-bottom: 0;
+}
+
+body.is-public .main-content {
+  padding: 0;
+  max-width: none;
 }

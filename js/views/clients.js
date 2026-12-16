@@ -93,7 +93,7 @@ export function renderClientsView(container, ctx) {
           <div class="form-field" style="margin-top:10px;${can("manage_booking_rules") ? "" : "display:none;"}">
             <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
               <input type="checkbox" id="cli-blocked" ${can("manage_booking_rules") ? "" : "disabled"}>
-              <span>Bloquear en autocita (lista de control anti-troll)</span>
+              <span>No dejar que reserve online (número bloqueado)</span>
             </label>
           </div>
           <div style="display:flex;justify-content:flex-end;margin-top:16px;">

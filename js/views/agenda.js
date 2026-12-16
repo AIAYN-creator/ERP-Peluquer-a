@@ -11,6 +11,7 @@ import {
   downloadIcsFile,
 } from "../utils.js";
 import { findMatchingVoucher, checkoutAppointment } from "./pos.js";
+import { validateAppointmentSlot, describeOpeningHours } from "../availability.js";
 
 const STATUS_META = {
   pending: { label: "Pendiente", cls: "badge-warning" },
@@ -28,10 +29,33 @@ const CHANNEL_LABELS = {
   telefono: "Teléfono",
 };
 
-let selectedDate = todayISO();
+let selectedDate = null; // se fija al primer render (hoy o el próximo día con citas)
 let viewMode = "day"; // "day" | "week" | "month"
 let weekBarberFilter = "all";
+let dayBarberFilter = null; // null = sin decidir: el empleado ve lo suyo, el titular todo
+let filterOwnerId = null; // de quién era la sesión cuando se fijó el filtro
 let editingApptId = null;
+let forceOutsideHours = false;
+
+/** Al abrir la agenda: hoy si hay citas; si no, el próximo día con citas (máx. 14 días). */
+function initialAgendaDate(state) {
+  const today = todayISO();
+  for (let i = 0; i <= 14; i++) {
+    const iso = addDaysISO(today, i);
+    if (state.appointments.some((a) => a.date === iso && a.status !== "cancelled")) return iso;
+  }
+  return today;
+}
+
+/** Filtro de profesional en la vista Día: cada empleado empieza viendo solo su columna. */
+function ensureDayFilter() {
+  const me = getCurrentUser();
+  if (filterOwnerId !== me?.id) {
+    filterOwnerId = me?.id || null;
+    dayBarberFilter = isOwnerSession() ? "all" : me?.id || "all";
+    weekBarberFilter = dayBarberFilter;
+  }
+}
 
 function parseISODate(iso) {
   const [y, m, d] = iso.split("-").map(Number);
@@ -135,15 +159,14 @@ function renderApptCard(appt, barber, state) {
       ${
         canEdit
           ? `<div class="appt-actions">
-              ${appt.status === "pending" ? `<button type="button" class="btn btn-outline btn-sm" data-appt-status="${appt.id}:confirmed">Confirmar</button>` : ""}
-              ${appt.status !== "done" && appt.status !== "cancelled" ? `<button type="button" class="btn btn-primary btn-sm" data-appt-pay="${appt.id}">Hecha</button>` : ""}
-              ${appt.status !== "noshow" && appt.status !== "done" && appt.status !== "cancelled" ? `<button type="button" class="btn btn-outline btn-sm" data-appt-status="${appt.id}:noshow">No-show</button>` : ""}
-              <button type="button" class="btn btn-outline btn-sm" data-appt-edit="${appt.id}">Editar</button>
               ${
-                isOwnerSession() || appt.barberId === getCurrentUser()?.id
-                  ? `<button type="button" class="btn btn-outline btn-sm" data-appt-ics="${appt.id}" title="Descargar .ics para Google Calendar">📅 .ics</button>`
-                  : ""
+                appt.status === "pending"
+                  ? `<button type="button" class="btn btn-primary btn-sm" data-appt-status="${appt.id}:confirmed">Confirmar</button>`
+                  : appt.status === "confirmed"
+                    ? `<button type="button" class="btn btn-primary btn-sm" data-appt-pay="${appt.id}">Hecha · cobrar</button>`
+                    : ""
               }
+              <button type="button" class="btn btn-outline btn-sm" data-appt-edit="${appt.id}" aria-label="Más opciones de la cita de ${escapeHtml(client?.name || "cliente")}">Más…</button>
             </div>`
           : ""
       }
@@ -151,9 +174,28 @@ function renderApptCard(appt, barber, state) {
   `;
 }
 
+function renderBarberFilter(activeBarbers, current, attr) {
+  const me = getCurrentUser();
+  return `
+    <div class="barber-filter" role="group" aria-label="Filtrar por profesional">
+      <span class="text-muted" style="font-size:0.85rem;font-weight:600;">Ver:</span>
+      <button type="button" class="btn btn-sm ${current === "all" ? "btn-primary" : "btn-outline"}" ${attr}="all">Todos</button>
+      ${activeBarbers
+        .map(
+          (b) => `<button type="button" class="btn btn-sm ${current === b.id ? "btn-primary" : "btn-outline"}" ${attr}="${b.id}">${b.id === me?.id ? "Mis citas" : escapeHtml(b.name)}</button>`
+        )
+        .join("")}
+    </div>
+  `;
+}
+
 function renderDayBody(state, activeBarbers) {
   const dayAppts = state.appointments.filter((a) => a.date === selectedDate);
-  const columnsHtml = activeBarbers
+  const me = getCurrentUser();
+  const ordered = [...activeBarbers].sort((a, b) => (a.id === me?.id ? -1 : b.id === me?.id ? 1 : 0));
+  const visible = dayBarberFilter === "all" ? ordered : ordered.filter((b) => b.id === dayBarberFilter);
+  const hours = describeOpeningHours(state, selectedDate);
+  const columnsHtml = visible
     .map((barber) => {
       const colAppts = dayAppts
         .filter((a) => a.barberId === barber.id)
@@ -169,7 +211,7 @@ function renderDayBody(state, activeBarbers) {
             ${
               colAppts.length
                 ? colAppts.map((a) => renderApptCard(a, barber, state)).join("")
-                : `<p class="text-muted" style="font-size:0.88rem;margin:8px 0;">Sin citas para este día.</p>`
+                : `<p class="text-muted" style="font-size:0.88rem;margin:8px 0;">${hours === "Cerrado" ? "El salón cierra este día." : "Sin citas para este día."}</p>`
             }
           </div>
         </section>
@@ -177,24 +219,17 @@ function renderDayBody(state, activeBarbers) {
     })
     .join("");
 
-  return `<div class="agenda-board">${columnsHtml || `<div class="card"><p class="text-muted">No hay profesionales activos.</p></div>`}</div>`;
+  return `
+    ${renderBarberFilter(activeBarbers, dayBarberFilter, "data-day-barber")}
+    <p class="text-muted agenda-hours">Horario: ${escapeHtml(hours)}</p>
+    <div class="agenda-board ${visible.length === 1 ? "is-single" : ""}">${columnsHtml || `<div class="card"><p class="text-muted">No hay profesionales activos.</p></div>`}</div>`;
 }
 
 function renderWeekBody(state, activeBarbers) {
   const weekDates = getWeekDates(selectedDate);
   const today = todayISO();
 
-  const filterBar = `
-    <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px;flex-wrap:wrap;">
-      <span class="text-muted" style="font-size:0.85rem;font-weight:600;">Profesional:</span>
-      <button type="button" class="btn btn-sm ${weekBarberFilter === "all" ? "btn-primary" : "btn-outline"}" data-week-barber="all">Todos</button>
-      ${activeBarbers
-        .map(
-          (b) => `<button type="button" class="btn btn-sm ${weekBarberFilter === b.id ? "btn-primary" : "btn-outline"}" data-week-barber="${b.id}">${escapeHtml(b.name)}</button>`
-        )
-        .join("")}
-    </div>
-  `;
+  const filterBar = renderBarberFilter(activeBarbers, weekBarberFilter, "data-week-barber");
 
   const colsHtml = weekDates
     .map((iso) => {
@@ -294,6 +329,8 @@ function renderMonthBody(state) {
 
 export function renderAgendaView(container, ctx) {
   const state = getState();
+  if (!selectedDate) selectedDate = initialAgendaDate(state);
+  ensureDayFilter();
   const activeBarbers = state.barbers
     .filter((b) => b.active)
     .sort((a, b) => (a.order || 0) - (b.order || 0));
@@ -389,8 +426,11 @@ export function renderAgendaView(container, ctx) {
               <option value="noshow">No-show</option>
             </select>
           </div>
-          <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:16px;">
-            ${editingApptId ? `<button type="button" class="btn btn-danger" id="btn-delete-appt">Eliminar</button>` : ""}
+          <div id="appt-form-error" class="form-error" role="alert"></div>
+          <div class="modal-actions">
+            <button type="button" class="btn btn-outline btn-sm" id="btn-appt-ics" title="Descargar la cita para Google Calendar o el calendario del móvil">📅 Añadir a calendario</button>
+            <span style="flex:1;"></span>
+            <button type="button" class="btn btn-danger" id="btn-delete-appt">Eliminar</button>
             <button type="submit" class="btn btn-primary">Guardar cita</button>
           </div>
         </form>
@@ -452,6 +492,13 @@ function openApptModal(apptId = null) {
   const modal = document.getElementById("modal-appt");
   const title = document.getElementById("modal-appt-title");
   if (title) title.textContent = appt ? "Editar cita" : "Nueva cita";
+  forceOutsideHours = false;
+  const errorEl = document.getElementById("appt-form-error");
+  if (errorEl) errorEl.textContent = "";
+  const deleteBtn = document.getElementById("btn-delete-appt");
+  if (deleteBtn) deleteBtn.hidden = !appt;
+  const icsBtn = document.getElementById("btn-appt-ics");
+  if (icsBtn) icsBtn.hidden = !(appt && (isOwnerSession() || appt.barberId === getCurrentUser()?.id));
 
   const clientSel = document.getElementById("appt-client");
   const barberSel = document.getElementById("appt-barber");
@@ -472,6 +519,7 @@ function openApptModal(apptId = null) {
 
   document.getElementById("appt-date").value = appt ? appt.date : selectedDate;
   document.getElementById("appt-start").value = appt ? appt.start : "10:00";
+  document.getElementById("appt-start").step = String((state.salon.slotMinutes || 15) * 60);
   document.getElementById("appt-channel").value = appt ? appt.channel : "whatsapp";
   document.getElementById("appt-status").value = appt ? appt.status : "confirmed";
 
@@ -479,6 +527,8 @@ function openApptModal(apptId = null) {
     clientSel.value = appt.clientId;
     barberSel.value = appt.barberId;
     serviceSel.value = appt.serviceId;
+  } else if (!isOwnerSession()) {
+    barberSel.value = getCurrentUser()?.id || barberSel.value;
   }
 
   modal.classList.add("is-open");
@@ -496,9 +546,35 @@ function bindAgendaEvents(ctx) {
       return;
     }
 
+    const dayBarberBtn = e.target.closest("[data-day-barber]");
+    if (dayBarberBtn) {
+      dayBarberFilter = dayBarberBtn.getAttribute("data-day-barber");
+      weekBarberFilter = dayBarberFilter;
+      ctx.render();
+      return;
+    }
+
+    if (e.target.closest("#btn-appt-ics") && editingApptId) {
+      const state = getState();
+      const appt = state.appointments.find((a) => a.id === editingApptId);
+      if (appt) {
+        const ics = buildIcsContent({
+          appointments: [appt],
+          barbers: state.barbers,
+          services: state.services,
+          clients: state.clients,
+          salon: state.salon,
+        });
+        downloadIcsFile(`cita-${appt.id}.ics`, ics);
+        ctx.toast("Cita descargada: ábrela para añadirla a tu calendario");
+      }
+      return;
+    }
+
     const weekBarberBtn = e.target.closest("[data-week-barber]");
     if (weekBarberBtn) {
       weekBarberFilter = weekBarberBtn.getAttribute("data-week-barber");
+      dayBarberFilter = weekBarberFilter;
       ctx.render();
       return;
     }
@@ -660,6 +736,11 @@ function bindAgendaEvents(ctx) {
 
   const form = document.getElementById("appt-form");
   if (form) {
+    form.oninput = () => {
+      forceOutsideHours = false;
+      const errorEl = document.getElementById("appt-form-error");
+      if (errorEl) errorEl.textContent = "";
+    };
     form.onsubmit = (e) => {
       e.preventDefault();
       const state = getState();
@@ -672,9 +753,31 @@ function bindAgendaEvents(ctx) {
         start: document.getElementById("appt-start").value,
         status: document.getElementById("appt-status").value,
       };
+      const errorEl = document.getElementById("appt-form-error");
+      const isActive = payload.status === "pending" || payload.status === "confirmed";
+      if (isActive) {
+        const check = validateAppointmentSlot(state, { ...payload, ignoreId: editingApptId });
+        if (!check.ok) {
+          if (check.conflict || !forceOutsideHours) {
+            if (errorEl) {
+              errorEl.textContent = check.conflict
+                ? check.message
+                : `${check.message} Si aun así quieres apuntarla, pulsa «Guardar cita» otra vez.`;
+            }
+            if (!check.conflict) forceOutsideHours = true;
+            return;
+          }
+        }
+      }
       if (editingApptId) {
         const existing = state.appointments.find((a) => a.id === editingApptId);
-        if (existing) Object.assign(existing, payload);
+        if (existing) {
+          if (payload.status === "noshow" && existing.status !== "noshow") {
+            const client = state.clients.find((c) => c.id === existing.clientId);
+            if (client) client.noShowCount = (client.noShowCount || 0) + 1;
+          }
+          Object.assign(existing, payload);
+        }
       } else {
         state.appointments.push({ id: nextId("cit"), ...payload, voucherId: null });
       }
