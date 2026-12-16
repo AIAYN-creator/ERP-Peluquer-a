@@ -59,7 +59,9 @@ No le pedimos a la barbería que apague de golpe su canal actual. Le ofrecemos u
 ## Módulos de la demo
 
 - **Agenda multiprofesional:**
-  - una columna por peluquero activo, en el orden y color que elija el salón;
+  - una columna por peluquero activo, en el orden y color que elija el salón; en iPad vertical caben sin desplazarse;
+  - cada empleado empieza viendo solo sus citas (en el móvil, una sola columna) y puede pasar a «Todos»;
+  - no deja guardar dos citas a la vez para el mismo peluquero y avisa si una cita cae fuera del horario;
   - estados de cita: pendiente, confirmada, cancelada, no-show, cobrada;
   - exportación `.ics` que simula la sincronización con Google Calendar.
 - **Equipo, skills y servicios:** fichas editables de cada peluquero, catálogo de skills y carta de servicios con precios y duraciones.
@@ -68,11 +70,14 @@ No le pedimos a la barbería que apague de golpe su canal actual. Le ofrecemos u
   - fichas de cliente con notas y alerta de no-shows;
   - cobro rápido que descuenta el bono;
   - petición de reseña en Google Maps.
-- **WhatsApp y autocita anti-troll:**
-  - mensajes con tildes correctas y botones de confirmar o cancelar que actualizan la agenda;
-  - reserva online protegida (verificación por WhatsApp o aprobación manual para clientes nuevos, y alerta de no-shows);
-  - QR imprimible para el salón.
-- **Dashboard «Pierdes vs. Ganas»:** calculadora con los números del salón (Booksy, SMS y ausencias frente a Umpolung, bonos y fidelización) y la hoja de ruta de los 60 días.
+- **Reservas online y WhatsApp:**
+  - página de reservas para clientes (`#reservar`), pensada para el móvil: servicio, peluquero (o «me da igual»), día y hora;
+  - solo ofrece huecos libres dentro del horario del salón, con la antelación mínima y el máximo de días configurados;
+  - reserva protegida (código por WhatsApp o aprobación manual para clientes nuevos, alerta de no-shows y números bloqueados);
+  - QR real, generado en el navegador, que abre esa página; cartel imprimible para el espejo o el mostrador;
+  - recordatorios con tildes correctas y respuestas «Sí» o «No» que actualizan la agenda.
+- **Tu ahorro:** lo que el salón paga hoy a Booksy frente a la cuota de Umpolung. El titular ve como cifra principal solo el ahorro seguro (cuotas, SMS y comisiones). Menos plantones y el cobro por adelantado de bonos se muestran aparte, como estimación y como liquidez. El plan de 60 días enseña el balance de cada fase, incluida la etapa en la que se pagan las dos cuotas.
+- **Guía y opiniones:** una guía de 5 pasos al abrir la agenda y un botón «Opinar» con preguntas concretas que se envían por WhatsApp. El número que recibe las opiniones se pone en `brand.feedbackPhone` (en `js/store.js`); si está vacío, quien opina elige el contacto.
 - **Ajustes:** apariencia, equipo y permisos, servicios, bonos, horario, datos del salón, textos de WhatsApp y reglas de autocita. Cada sección tiene su «Restaurar valores de ejemplo».
 
 Todo se guarda en `localStorage` y se puede volver al estado inicial con el botón de reseteo de la demo.

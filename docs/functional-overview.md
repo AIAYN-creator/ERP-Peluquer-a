@@ -37,7 +37,9 @@ En la demo, los roles son una simulación en el navegador, no seguridad real (ve
 ## Módulos y flujos clave
 
 1. **Agenda multiprofesional + Google Calendar:**
-   - Una columna por peluquero activo (de 1 a 10), en el orden y color que elija el salón. En iPad caben 4 o 5 columnas cómodas; si hay más, la agenda se desplaza en horizontal con la columna de horas fija.
+   - Una columna por peluquero activo (de 1 a 10), en el orden y color que elija el salón. Si no caben, las columnas bajan a una fila nueva: nunca hay que desplazarse en horizontal.
+   - Cada empleado abre la agenda viendo solo sus citas; en el móvil es una única columna. El titular empieza en «Todos».
+   - Al crear o mover una cita se comprueba que el peluquero no tenga otra a la vez y que esté dentro del horario (fuera de horario se puede forzar pulsando de nuevo).
    - Creación, edición y cambio de estado de citas: `Pendiente`, `Confirmada`, `Cancelada`, `No-show` y `Cobrada`. El color del peluquero rellena la cita, y el estado se muestra con una franja lateral y un icono.
    - Exportación `.ics` para demostrar la compatibilidad con Google Calendar.
 2. **Equipo, skills y servicios:**
@@ -48,15 +50,19 @@ En la demo, los roles son una simulación en el navegador, no seguridad real (ve
    - Venta de bonos por sesiones, con saldo restante y fecha de caducidad. Los tipos de bono los define el titular.
    - Ficha de cliente con notas técnicas e indicador de no-shows.
    - Cobro en caja con descuento automático del bono y botón, después del cobro, para pedir una reseña en Google Maps por WhatsApp.
-4. **WhatsApp y autocita con escudo anti-troll:**
+4. **Reservas online y WhatsApp:**
    - Previsualización de recordatorios por WhatsApp con tildes correctas. Confirmar o cancelar actualiza la agenda al instante. Los textos se editan en Ajustes, con variables como `{nombre}` y `{hora}`.
-   - Simulador de reserva online:
-     - el cliente elige peluquero viendo sus skills y puede filtrar por ellas;
+   - Página de reservas para clientes (`#reservar`), la que abre el QR:
+     - el cliente elige servicio, peluquero (viendo sus skills) o «me da igual», día y hora;
+     - solo aparecen huecos libres dentro del horario, con la antelación mínima y el máximo de días del salón;
      - verificación por código de WhatsApp o aprobación manual para clientes nuevos;
      - alerta de no-shows y bloqueo de reincidentes;
-     - QR imprimible para el espejo o el mostrador.
-5. **Dashboard «Pierdes vs. Ganas» y Plan Transición 60 días:**
-   - Comparativa interactiva del coste actual (Booksy, SMS y huecos por ausencias) frente a Umpolung, con el ingreso extra por bonos y fidelización. Todos los parámetros son editables.
+     - los peluqueros que solo atienden a habituales no reciben clientes nuevos.
+   - QR real generado en el navegador y cartel imprimible para el espejo o el mostrador.
+5. **Tu ahorro y plan de 60 días:**
+   - Lo que el salón paga hoy a Booksy (cuota, SMS y comisiones) frente a la cuota de Umpolung. La cifra principal es solo ese ahorro seguro.
+   - Aparte, y marcados como tales: la estimación de menos plantones (con el porcentaje esperado editable) y el cobro por adelantado de bonos, que es liquidez y no beneficio. Todos los parámetros son editables.
+   - Cada fase del plan muestra su balance real: mientras Booksy sigue activo se pagan las dos cuotas.
    - Hoja de ruta en tres fases: Escaparate (días 0–14), Migración (15–45) e Independencia (46–60).
 6. **Ajustes (solo titular):**
    - Secciones: apariencia, equipo y permisos, servicios, bonos, horario, datos del salón, textos de WhatsApp y reglas de autocita.

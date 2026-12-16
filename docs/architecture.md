@@ -19,14 +19,17 @@
 │   ├── store.js               # Estado, datos de ejemplo, persistencia, sesión y permisos (can)
 │   ├── theme.js               # Aplica el tema del salón y calcula contrastes y versiones suaves de cada color
 │   ├── utils.js               # Formato EUR, fechas, generador .ics y plantillas de WhatsApp
+│   ├── availability.js        # Horario del salón, huecos libres y detección de solapes
+│   ├── qr.js                  # Generador de QR propio (sin dependencias ni servicios externos)
 │   └── views/
-│       ├── dashboard.js       # Comparador «Pierdes vs. Ganas» y hoja de ruta de los 60 días
+│       ├── dashboard.js       # «Tu ahorro»: ahorro seguro frente a Booksy y balance de cada fase del plan de 60 días
 │       ├── agenda.js          # Agenda con una columna por peluquero activo y acciones rápidas
 │       ├── barbers.js         # Equipo: fichas, skills, colores, orden, alta y baja; carta de servicios
 │       ├── clients.js         # Fichas de clientes, historial y control de no-shows
 │       ├── vouchers.js        # Tipos de bono y bonos vendidos (saldo y caducidad)
 │       ├── pos.js             # Caja rápida, descuento de bono y reseña en Google Maps
-│       ├── booking.js         # Autocita anti-troll con elección de peluquero por skills y QR imprimible
+│       ├── booking.js         # Reservas online del titular: enlace, QR, cartel y recordatorios por WhatsApp
+│       ├── public-booking.js  # Página de reservas para clientes (#reservar), sin menús del salón
 │       └── settings.js        # Apariencia, equipo y permisos, horario, salón, textos, autocita y reseteo
 └── docs/                      # Documentación funcional y técnica
 ```
